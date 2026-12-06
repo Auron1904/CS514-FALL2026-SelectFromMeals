@@ -2,14 +2,25 @@
 
 {% block title %}Log a meal{% endblock %}
 
+{% block band %}
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
+    <h1 class="page-title">Log a meal</h1>
+    <p class="page-subtitle">Pick the day and meal, then add each food with its weight in grams.</p>
+  </div>
+</div>
+{% endblock %}
+
 {% block content %}
-<h1>Log a meal</h1>
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
 
-{% if error %}
-<div class="alert alert-danger">{{ error }}</div>
-{% endif %}
+    {% include "partials/form_error.html" %}
 
-{% set hint = "Start typing a food name and pick it from the list. Leave unused rows blank." %}
-{% set submit_label = "Save meal" %}
-{% include "meals/_meal_form.html" %}
+    {% set hint = "Start typing a food name and pick it from the list. Leave unused rows blank." %}
+    {% set submit_label = "Save meal" %}
+    {% set cancel_url = url_for('dashboard.day_view') %}
+    {% include "meals/_meal_form.html" %}
+  </div>
+</div>
 {% endblock %}

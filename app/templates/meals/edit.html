@@ -2,15 +2,25 @@
 
 {% block title %}Edit meal #{{ meal_id }}{% endblock %}
 
+{% block band %}
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
+    <h1 class="page-title">Edit meal</h1>
+    <p class="page-subtitle">Saving replaces this meal's foods with the rows below.</p>
+  </div>
+</div>
+{% endblock %}
+
 {% block content %}
-<h1>Edit meal</h1>
+<div class="row justify-content-center">
+  <div class="col-lg-9 col-xl-8">
 
-{% if error %}
-<div class="alert alert-danger">{{ error }}</div>
-{% endif %}
+    {% include "partials/form_error.html" %}
 
-{% set hint = "Change amounts, clear a row to remove that food, or fill a blank row to add one. A meal needs at least one food; to remove the whole meal, delete it instead." %}
-{% set submit_label = "Save changes" %}
-{% set cancel_url = url_for('meals.meal_detail', meal_id=meal_id) %}
-{% include "meals/_meal_form.html" %}
+    {% set hint = "Change amounts, clear a row to remove that food, or fill a blank row to add one. A meal needs at least one food; to remove the whole meal, delete it instead." %}
+    {% set submit_label = "Save changes" %}
+    {% set cancel_url = url_for('meals.meal_detail', meal_id=meal_id) %}
+    {% include "meals/_meal_form.html" %}
+  </div>
+</div>
 {% endblock %}

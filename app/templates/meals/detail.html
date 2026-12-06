@@ -2,51 +2,90 @@
 
 {% block title %}Meal #{{ meal.meal_id }}{% endblock %}
 
+{% block band %}
+<nav aria-label="Breadcrumb" class="mb-2">
+  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}" class="small text-decoration-none">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ meal.meal_date }}
+  </a>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div class="meal-badge">
+    <img class="meal-img meal-img-lg" src="{{ url_for('static', filename='img/meal-' ~ meal.meal_type ~ '.svg') }}" alt="">
+    <div>
+      <h1 class="page-title mb-0">{{ meal.meal_type|capitalize }}</h1>
+      <div class="text-muted small">{{ meal.meal_date }} · {{ meal.entries|length }} food{{ "s" if meal.entries|length != 1 }}</div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 actions-stack">
+    <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
+    <form method="post" action="{{ url_for('meals.delete_meal', meal_id=meal.meal_id) }}"
+          onsubmit="return confirm('Delete this meal and all its foods?');">
+      <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for label, cls, icon, value, unit, fmt in [
+       ("Calories", "macro-cal", "fire", meal.totals.calories, "kcal", "{:,.0f}"),
+       ("Protein", "macro-protein", "egg", meal.totals.protein_g, "g", "{:,.1f}"),
+       ("Carbs", "macro-carbs", "basket", meal.totals.carbs_g, "g", "{:,.1f}"),
+       ("Fat", "macro-fat", "droplet", meal.totals.fat_g, "g", "{:,.1f}"),
+     ] %}
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card {{ cls }}"><div class="card-body">
+      <span class="stat-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
+      <div class="stat-value">{{ fmt.format(value) }}<span class="stat-unit">{{ unit }}</span></div>
+      <div class="stat-label">{{ label }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
 {% block content %}
-<h1 class="h3">{{ meal.meal_type|capitalize }} on {{ meal.meal_date }}</h1>
+<div class="card table-card mb-4">
+  <div class="card-header">Foods in this meal</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Food</th>
+          <th scope="col" class="text-end">Grams</th>
+          <th scope="col" class="text-end"><span class="macro-dot macro-cal" aria-hidden="true"></span>kcal</th>
+          <th scope="col" class="text-end"><span class="macro-dot macro-protein" aria-hidden="true"></span>Protein (g)</th>
+          <th scope="col" class="text-end"><span class="macro-dot macro-carbs" aria-hidden="true"></span>Carbs (g)</th>
+          <th scope="col" class="text-end"><span class="macro-dot macro-fat" aria-hidden="true"></span>Fat (g)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in meal.entries %}
+        <tr>
+          <td>{{ e.name }}</td>
+          <td class="text-end">{{ "%.0f"|format(e.quantity_g) }}</td>
+          <td class="text-end fw-semibold">{{ "{:,.0f}".format(e.calories) }}</td>
+          <td class="text-end">{{ "%.1f"|format(e.protein_g) }}</td>
+          <td class="text-end">{{ "%.1f"|format(e.carbs_g) }}</td>
+          <td class="text-end">{{ "%.1f"|format(e.fat_g) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2">Total</td>
+          <td class="text-end">{{ "{:,.0f}".format(meal.totals.calories) }}</td>
+          <td class="text-end">{{ "%.1f"|format(meal.totals.protein_g) }}</td>
+          <td class="text-end">{{ "%.1f"|format(meal.totals.carbs_g) }}</td>
+          <td class="text-end">{{ "%.1f"|format(meal.totals.fat_g) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
 
-<table class="table table-striped table-sm mt-3">
-  <thead>
-    <tr>
-      <th>Food</th>
-      <th class="text-end">Grams</th>
-      <th class="text-end">Calories</th>
-      <th class="text-end">Protein (g)</th>
-      <th class="text-end">Carbs (g)</th>
-      <th class="text-end">Fat (g)</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for e in meal.entries %}
-    <tr>
-      <td>{{ e.name }}</td>
-      <td class="text-end">{{ "%.0f"|format(e.quantity_g) }}</td>
-      <td class="text-end">{{ "%.0f"|format(e.calories) }}</td>
-      <td class="text-end">{{ "%.1f"|format(e.protein_g) }}</td>
-      <td class="text-end">{{ "%.1f"|format(e.carbs_g) }}</td>
-      <td class="text-end">{{ "%.1f"|format(e.fat_g) }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-  <tfoot>
-    <tr class="fw-bold">
-      <td colspan="2">Total</td>
-      <td class="text-end">{{ "%.0f"|format(meal.totals.calories) }}</td>
-      <td class="text-end">{{ "%.1f"|format(meal.totals.protein_g) }}</td>
-      <td class="text-end">{{ "%.1f"|format(meal.totals.carbs_g) }}</td>
-      <td class="text-end">{{ "%.1f"|format(meal.totals.fat_g) }}</td>
-    </tr>
-  </tfoot>
-</table>
-
-<div class="d-flex flex-wrap gap-2">
-  <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}" class="btn btn-outline-primary">Edit meal</a>
-  <form method="post" action="{{ url_for('meals.delete_meal', meal_id=meal.meal_id) }}"
-        onsubmit="return confirm('Delete this meal and all its foods?');">
-    <button type="submit" class="btn btn-outline-danger">Delete meal</button>
-  </form>
-  <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary">Log another meal</a>
-  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}"
-     class="btn btn-outline-secondary">See this whole day</a>
+<div class="d-flex flex-wrap gap-2 actions-stack">
+  <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Log another meal</a>
+  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}" class="btn btn-outline-secondary">See this whole day</a>
 </div>
 {% endblock %}

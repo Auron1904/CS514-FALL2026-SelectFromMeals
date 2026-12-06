@@ -1,41 +1,67 @@
 <form method="post">
-  <div class="row g-3 mb-4">
-    <div class="col-md-6">
-      <label class="form-label" for="meal_date">Date</label>
-      <input type="date" class="form-control" id="meal_date" name="meal_date" value="{{ form.meal_date }}">
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-calendar3 me-2 text-muted" aria-hidden="true"></i>When</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="meal_date">Date</label>
+          <input type="date" class="form-control" id="meal_date" name="meal_date" value="{{ form.meal_date }}" required>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="meal_type">Meal</label>
+          <select class="form-select" id="meal_type" name="meal_type" required>
+            {% for t in meal_types %}
+            <option value="{{ t }}" {% if t == form.meal_type %}selected{% endif %}>{{ t|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
     </div>
-    <div class="col-md-6">
-      <label class="form-label" for="meal_type">Meal</label>
-      <select class="form-select" id="meal_type" name="meal_type">
-        {% for t in meal_types %}
-        <option value="{{ t }}" {% if t == form.meal_type %}selected{% endif %}>{{ t|capitalize }}</option>
-        {% endfor %}
-      </select>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-basket me-2 text-muted" aria-hidden="true"></i>Foods</div>
+    <div class="card-body">
+      <p class="form-text mt-0 mb-3" id="foods-hint">{{ hint }}</p>
+
+      <div class="row g-2 d-none d-md-flex mb-1" aria-hidden="true">
+        <div class="col-md-1"></div>
+        <div class="col-md-8 form-label mb-0">Food</div>
+        <div class="col-md-3 form-label mb-0">Amount</div>
+      </div>
+
+      {% for row in form.rows %}
+      <div class="row g-2 align-items-center food-row">
+        <div class="col-auto col-md-1 text-md-center">
+          <span class="row-num" aria-hidden="true">{{ loop.index }}</span>
+        </div>
+        <div class="col col-md-8">
+          <label class="visually-hidden" for="food_name_{{ loop.index }}">Food {{ loop.index }}</label>
+          <input type="text" id="food_name_{{ loop.index }}" name="food_name" list="food-list" class="form-control"
+                 placeholder="Search a food, e.g. chicken breast" value="{{ row.name }}"
+                 autocomplete="off" aria-describedby="foods-hint">
+        </div>
+        <div class="col-12 col-md-3 ps-5 ps-md-1">
+          <label class="visually-hidden" for="grams_{{ loop.index }}">Grams of food {{ loop.index }}</label>
+          <div class="input-group">
+            <input type="number" id="grams_{{ loop.index }}" name="grams" class="form-control" placeholder="100"
+                   min="0.1" max="99999" step="any" inputmode="decimal" value="{{ row.grams }}">
+            <span class="input-group-text">g</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+
+      <datalist id="food-list">
+        {% for name in food_names %}<option value="{{ name }}">{% endfor %}
+      </datalist>
     </div>
   </div>
 
-  <h5>Foods</h5>
-  <p class="text-muted">{{ hint }}</p>
-
-  {% for row in form.rows %}
-  <div class="row g-2 mb-2">
-    <div class="col-md-8">
-      <input type="text" name="food_name" list="food-list" class="form-control"
-             placeholder="Food" value="{{ row.name }}">
-    </div>
-    <div class="col-md-3">
-      <input type="number" name="grams" class="form-control" placeholder="Grams"
-             min="0.1" step="any" value="{{ row.grams }}">
-    </div>
+  <div class="d-flex flex-wrap gap-2 actions-stack">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ submit_label }}</button>
+    {% if cancel_url %}
+    <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+    {% endif %}
   </div>
-  {% endfor %}
-
-  <datalist id="food-list">
-    {% for name in food_names %}<option value="{{ name }}">{% endfor %}
-  </datalist>
-
-  <button type="submit" class="btn btn-primary mt-3">{{ submit_label }}</button>
-  {% if cancel_url %}
-  <a href="{{ cancel_url }}" class="btn btn-outline-secondary mt-3">Cancel</a>
-  {% endif %}
 </form>
