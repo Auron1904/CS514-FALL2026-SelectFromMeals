@@ -3,7 +3,7 @@
 {% block title %}Meal #{{ meal.meal_id }}{% endblock %}
 
 {% block content %}
-<h1 class="h3">{{ meal.meal_type|capitalize }} on {{ meal.meal_date }} for {{ meal.username }}</h1>
+<h1 class="h3">{{ meal.meal_type|capitalize }} on {{ meal.meal_date }}</h1>
 
 <table class="table table-striped table-sm mt-3">
   <thead>
@@ -46,7 +46,7 @@
     <button type="submit" class="btn btn-outline-danger">Delete meal</button>
   </form>
   <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary">Log another meal</a>
-  <a href="{{ url_for('dashboard.day_view', user_id=meal.user_id, date=meal.meal_date) }}"
+  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}"
      class="btn btn-outline-secondary">See this whole day</a>
 </div>
 {% endblock %}

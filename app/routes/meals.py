@@ -1,9 +1,10 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from app.services import food_service, meal_service, user_service
+from app.routes.auth import login_required
+from app.services import food_service, meal_service
 
 bp = Blueprint("meals", __name__)
 
@@ -12,6 +13,7 @@ ITEM_ROWS = 5
 
 
 @bp.route("/foods")
+@login_required
 def food_search():
     term = request.args.get("q", "").strip()
     foods = food_service.search_foods(term) if term else []
@@ -21,14 +23,10 @@ def food_search():
 def parse_meal_form(form):
     """Check the submitted form.
 
-    Returns (user_id, meal_date, meal_type, items), or raises ValueError
-    with a message that is safe to show the user.
+    Returns (meal_date, meal_type, items), or raises ValueError with a
+    message that is safe to show the user. The meal's owner is always the
+    logged-in user, never a value from the form.
     """
-    try:
-        user_id = int(form["user_id"])
-    except ValueError:
-        raise ValueError("Pick who ate this meal.")
-
     try:
         meal_date = date.fromisoformat(form["meal_date"])
     except ValueError:
@@ -58,7 +56,7 @@ def parse_meal_form(form):
     if not items:
         raise ValueError("Add at least one food.")
 
-    return user_id, meal_date, form["meal_type"], items
+    return meal_date, form["meal_type"], items
 
 
 def read_meal_form(request_form):
@@ -66,7 +64,6 @@ def read_meal_form(request_form):
     names = request_form.getlist("food_name")
     grams = request_form.getlist("grams")
     return {
-        "user_id": request_form.get("user_id", ""),
         "meal_date": request_form.get("meal_date", ""),
         "meal_type": request_form.get("meal_type", ""),
         "rows": [{"name": n, "grams": g} for n, g in zip(names, grams)],
@@ -78,7 +75,6 @@ def render_meal_form(template, form, error, **extra):
         template,
         form=form,
         error=error,
-        users=user_service.get_users(),
         meal_types=MEAL_TYPES,
         food_names=food_service.get_food_names(),
         **extra,
@@ -91,9 +87,9 @@ def format_grams(quantity):
 
 
 @bp.route("/meals/new", methods=["GET", "POST"])
+@login_required
 def new_meal():
     form = {
-        "user_id": "",
         "meal_date": date.today().isoformat(),
         "meal_type": "breakfast",
         "rows": [{"name": "", "grams": ""} for _ in range(ITEM_ROWS)],
@@ -103,8 +99,8 @@ def new_meal():
     if request.method == "POST":
         form = read_meal_form(request.form)
         try:
-            user_id, meal_date, meal_type, items = parse_meal_form(form)
-            meal_id = meal_service.create_meal(user_id, meal_date, meal_type, items)
+            meal_date, meal_type, items = parse_meal_form(form)
+            meal_id = meal_service.create_meal(g.user["user_id"], meal_date, meal_type, items)
             return redirect(url_for("meals.meal_detail", meal_id=meal_id))
         except ValueError as problem:
             error = str(problem)
@@ -113,13 +109,15 @@ def new_meal():
 
 
 @bp.route("/meals/<int:meal_id>/edit", methods=["GET", "POST"])
+@login_required
 def edit_meal(meal_id):
+    user_id = g.user["user_id"]
     error = None
 
     if request.method == "POST":
         form = read_meal_form(request.form)
         try:
-            user_id, meal_date, meal_type, items = parse_meal_form(form)
+            meal_date, meal_type, items = parse_meal_form(form)
             meal_service.update_meal(meal_id, user_id, meal_date, meal_type, items)
             return redirect(url_for("meals.meal_detail", meal_id=meal_id))
         except LookupError:
@@ -127,15 +125,14 @@ def edit_meal(meal_id):
         except ValueError as problem:
             error = str(problem)
     else:
-        meal = meal_service.get_meal_for_edit(meal_id)
+        meal = meal_service.get_meal_for_edit(meal_id, user_id)
         if meal is None:
-            abort(404)
+            abort(404)  # missing or someone else's
         rows = [
             {"name": item["name"], "grams": format_grams(item["quantity_g"])}
             for item in meal["items"]
         ]
         form = {
-            "user_id": str(meal["user_id"]),
             "meal_date": meal["meal_date"].isoformat(),
             "meal_type": meal["meal_type"],
             "rows": rows,
@@ -150,18 +147,19 @@ def edit_meal(meal_id):
 
 
 @bp.route("/meals/<int:meal_id>/delete", methods=["POST"])
+@login_required
 def delete_meal(meal_id):
-    meal = meal_service.get_meal_for_edit(meal_id)
-    if meal is None or not meal_service.delete_meal(meal_id):
-        abort(404)
-    return redirect(
-        url_for("dashboard.day_view", user_id=meal["user_id"], date=meal["meal_date"].isoformat())
-    )
+    user_id = g.user["user_id"]
+    meal = meal_service.get_meal_for_edit(meal_id, user_id)
+    if meal is None or not meal_service.delete_meal(meal_id, user_id):
+        abort(404)  # missing or someone else's
+    return redirect(url_for("dashboard.day_view", date=meal["meal_date"].isoformat()))
 
 
 @bp.route("/meals/<int:meal_id>")
+@login_required
 def meal_detail(meal_id):
-    meal = meal_service.get_meal(meal_id)
+    meal = meal_service.get_meal(meal_id, g.user["user_id"])
     if meal is None:
-        abort(404)
+        abort(404)  # missing or someone else's
     return render_template("meals/detail.html", meal=meal)
