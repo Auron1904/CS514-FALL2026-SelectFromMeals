@@ -1,8 +1,9 @@
 from datetime import date
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, g, render_template, request
 
-from app.services import food_service, meal_service, user_service
+from app.routes.auth import login_required
+from app.services import food_service, meal_service
 
 bp = Blueprint("dashboard", __name__)
 
@@ -14,23 +15,16 @@ def home():
 
 
 @bp.route("/day")
+@login_required
 def day_view():
-    users = user_service.get_users()
-
-    user_id = request.args.get("user_id", type=int)
-    if user_id is None and users:
-        user_id = users[0]["user_id"]
-
     try:
         day = date.fromisoformat(request.args.get("date", ""))
     except ValueError:
         day = date.today()
 
-    data = meal_service.get_day(user_id, day)
+    data = meal_service.get_day(g.user["user_id"], day)
     return render_template(
         "dashboard/day.html",
-        users=users,
-        user_id=user_id,
         day=day.isoformat(),
         totals=data["totals"],
         meals=data["meals"],

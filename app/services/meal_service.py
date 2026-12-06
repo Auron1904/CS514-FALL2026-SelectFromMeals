@@ -43,20 +43,24 @@ def create_meal(user_id, meal_date, meal_type, items):
 def update_meal(meal_id, user_id, meal_date, meal_type, items):
     """Replace a meal's details and all of its foods, or change nothing.
 
-    Raises LookupError if the meal does not exist, ValueError for an unknown food.
+    Only the meal's owner (user_id) can change it. Raises LookupError if the
+    meal does not exist or belongs to someone else, ValueError for an unknown food.
     """
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             # Lock the row; also tells us the meal exists (UPDATE's rowcount is 0
             # when nothing changed, so it can't be used for that).
-            cur.execute("SELECT meal_id FROM meals WHERE meal_id = %s FOR UPDATE", (meal_id,))
+            cur.execute(
+                "SELECT meal_id FROM meals WHERE meal_id = %s AND user_id = %s FOR UPDATE",
+                (meal_id, user_id),
+            )
             if cur.fetchone() is None:
-                raise LookupError(f"Meal {meal_id} does not exist.")
+                raise LookupError(f"Meal {meal_id} not found for this user.")
 
             cur.execute(
-                "UPDATE meals SET user_id = %s, meal_date = %s, meal_type = %s WHERE meal_id = %s",
-                (user_id, meal_date, meal_type, meal_id),
+                "UPDATE meals SET meal_date = %s, meal_type = %s WHERE meal_id = %s",
+                (meal_date, meal_type, meal_id),
             )
             cur.execute("DELETE FROM meal_items WHERE meal_id = %s", (meal_id,))
             _insert_items(cur, meal_id, items)
@@ -68,15 +72,19 @@ def update_meal(meal_id, user_id, meal_date, meal_type, items):
         conn.close()
 
 
-def delete_meal(meal_id):
-    """Delete a meal. Its meal_items rows go with it via ON DELETE CASCADE.
+def delete_meal(meal_id, user_id):
+    """Delete one of the user's meals. Its meal_items rows go with it via
+    ON DELETE CASCADE.
 
-    Returns True if a meal was deleted.
+    Returns True if a meal was deleted (False if missing or someone else's).
     """
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            deleted = cur.execute("DELETE FROM meals WHERE meal_id = %s", (meal_id,))
+            deleted = cur.execute(
+                "DELETE FROM meals WHERE meal_id = %s AND user_id = %s",
+                (meal_id, user_id),
+            )
         conn.commit()
         return deleted > 0
     except Exception:
@@ -86,14 +94,19 @@ def delete_meal(meal_id):
         conn.close()
 
 
-def get_meal_for_edit(meal_id):
-    """The meal's raw values for filling in the edit form, or None."""
+def get_meal_for_edit(meal_id, user_id):
+    """The user's meal as raw values for filling in the edit form, or None
+    if it doesn't exist or belongs to someone else."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT meal_id, user_id, meal_date, meal_type FROM meals WHERE meal_id = %s",
-                (meal_id,),
+                """
+                SELECT meal_id, user_id, meal_date, meal_type
+                FROM meals
+                WHERE meal_id = %s AND user_id = %s
+                """,
+                (meal_id, user_id),
             )
             meal = cur.fetchone()
             if meal is None:
@@ -115,7 +128,9 @@ def get_meal_for_edit(meal_id):
         conn.close()
 
 
-def get_meal(meal_id):
+def get_meal(meal_id, user_id):
+    """The user's meal with its foods and totals, or None if it doesn't exist
+    or belongs to someone else."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -124,9 +139,9 @@ def get_meal(meal_id):
                 SELECT m.meal_id, m.user_id, m.meal_date, m.meal_type, u.username
                 FROM meals m
                 JOIN users u ON u.user_id = m.user_id
-                WHERE m.meal_id = %s
+                WHERE m.meal_id = %s AND m.user_id = %s
                 """,
-                (meal_id,),
+                (meal_id, user_id),
             )
             meal = cur.fetchone()
             if meal is None:

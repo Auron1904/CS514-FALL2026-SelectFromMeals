@@ -38,6 +38,3 @@ CREATE TABLE meal_items (
     FOREIGN KEY (meal_id) REFERENCES meals(meal_id) ON DELETE CASCADE,
     FOREIGN KEY (food_id) REFERENCES foods(food_id)
 );
-
-INSERT INTO users (username, email) VALUES
-    ('aaron', 'atimbang2248@sdsu.edu');

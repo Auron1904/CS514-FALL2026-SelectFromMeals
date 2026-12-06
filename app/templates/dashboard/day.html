@@ -7,15 +7,6 @@
 
 <form method="get" class="row g-2 mb-4">
   <div class="col-sm-4 col-md-3">
-    <select class="form-select" name="user_id">
-      {% for user in users %}
-      <option value="{{ user.user_id }}" {% if user.user_id == user_id %}selected{% endif %}>
-        {{ user.username }}
-      </option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-sm-4 col-md-3">
     <input type="date" class="form-control" name="date" value="{{ day }}">
   </div>
   <div class="col-auto">
