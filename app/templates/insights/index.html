@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block title %}Insights{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h1 class="mb-0">Insights</h1>
+  <div class="btn-group" role="group" aria-label="Time range">
+    {% for w in windows %}
+    <a href="{{ url_for('insights.insights', days=w) }}"
+       class="btn btn-sm {{ 'btn-primary' if w == data.days else 'btn-outline-primary' }}"
+       {% if w == data.days %}aria-current="page"{% endif %}>Last {{ w }} days</a>
+    {% endfor %}
+  </div>
+</div>
+<p class="text-muted">{{ data.start }} to {{ data.end }} · logged {{ data.days_logged }} of {{ data.days }} days</p>
+
+{% if not data.averages %}
+  <div class="card">
+    <div class="card-body">
+      <p class="mb-0">No meals logged in the last {{ data.days }} days.
+         <a href="{{ url_for('meals.new_meal') }}">Log a meal</a> to see your trends here.</p>
+    </div>
+  </div>
+{% else %}
+  {% set avg = data.averages %}
+  <h2 class="h6 text-muted text-uppercase">Daily average (days with meals logged)</h2>
+  <div class="row g-3 mb-4">
+    {% for label, value, unit in [("Calories", "{:,.0f}".format(avg.calories), "kcal"),
+                                  ("Protein", "%.1f"|format(avg.protein_g), "g"),
+                                  ("Carbs", "%.1f"|format(avg.carbs_g), "g"),
+                                  ("Fat", "%.1f"|format(avg.fat_g), "g")] %}
+    <div class="col-6 col-md-3">
+      <div class="card text-center"><div class="card-body">
+        <div class="fs-3">{{ value }} <span class="fs-6">{{ unit }}</span></div>
+        <div class="text-muted">{{ label }}</div>
+      </div></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Daily calories</h2>
+        {% if data.calorie_goal is none %}
+          <p class="small text-muted mb-2">
+            <a href="{{ url_for('settings.goals') }}">Set a calorie goal</a> to see it as a reference line.
+          </p>
+        {% endif %}
+        <div style="position: relative; height: 300px;">
+          <canvas id="calorieChart" role="img"
+                  aria-label="Line chart of daily calories for the last {{ data.days }} days"></canvas>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Days with nothing logged are left as gaps.</p>
+      </div></div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Macro split</h2>
+        <p class="small text-muted">Share of calories from each macro (4 kcal/g protein and carbs, 9 kcal/g fat).</p>
+        {% if data.split %}
+          <div style="position: relative; height: 220px;">
+            <canvas id="macroChart" role="img" aria-label="Doughnut chart of the macro split"></canvas>
+          </div>
+          <table class="table table-sm mt-3 mb-0">
+            <thead>
+              <tr><th>Macro</th><th class="text-end">Avg g</th><th class="text-end" title="Worked out from grams at 4/4/9 kcal per gram, so the total can differ from the Calories card">kcal (from macros)</th><th class="text-end">%</th></tr>
+            </thead>
+            <tbody>
+              {% for m in data.split %}
+              <tr>
+                <td><span class="macro-swatch macro-swatch-{{ loop.index }}"></span>{{ m.label }}</td>
+                <td class="text-end">{{ "%.1f"|format(m.grams) }}</td>
+                <td class="text-end">{{ "%.0f"|format(m.kcal) }}</td>
+                <td class="text-end">{{ "%.1f"|format(m.pct) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="text-muted mb-0">The foods logged in this period have no protein, carbs or fat to show.</p>
+        {% endif %}
+      </div></div>
+    </div>
+  </div>
+
+  {% if data.by_meal_type %}
+  <div class="card mb-4"><div class="card-body">
+    <h2 class="h5">By meal type</h2>
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr><th>Meal</th><th class="text-end">Meals logged</th><th class="text-end">Avg calories per meal</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data.by_meal_type %}
+        <tr>
+          <td>{{ row.meal_type|capitalize }}</td>
+          <td class="text-end">{{ row.meals }}</td>
+          <td class="text-end">{{ "{:,.0f}".format(row.avg_calories) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+  {% endif %}
+{% endif %}
+
+<style>
+  .macro-swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; margin-right: .4rem; vertical-align: -1px; }
+  .macro-swatch-1 { background: #257de0; }
+  .macro-swatch-2 { background: #f47230; }
+  .macro-swatch-3 { background: #00b894; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+{% if data.averages %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+  (function () {
+    if (typeof Chart === "undefined") return;  // CDN unavailable: the cards and tables still show.
+
+    const data = {{ data|tojson }};
+    const SERIES = ["#257de0", "#f47230", "#00b894"];
+    const TEXT_SECONDARY = "#666666";
+    const GRID = "rgba(0, 0, 0, 0.08)";
+    const fmt = (v, digits) => v.toLocaleString(undefined, {maximumFractionDigits: digits});
+
+    Chart.defaults.color = TEXT_SECONDARY;
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+
+    const datasets = [{
+      label: "Calories",
+      data: data.series.calories,
+      borderColor: SERIES[0],
+      backgroundColor: SERIES[0],
+      borderWidth: 2,
+      pointRadius: 4,
+      clip: 8,  // keep a point on the first or last day from being cut in half
+      pointHoverRadius: 6,
+      pointBorderColor: "#ffffff",
+      pointBorderWidth: 2,
+      spanGaps: false,
+      tension: 0.2,
+    }];
+    if (data.calorie_goal !== null) {
+      datasets.push({
+        label: "Goal",
+        data: data.series.labels.map(() => data.calorie_goal),
+        borderColor: TEXT_SECONDARY,
+        backgroundColor: TEXT_SECONDARY,
+        borderDash: [6, 4],
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        fill: false,
+      });
+    }
+
+    new Chart(document.getElementById("calorieChart"), {
+      type: "line",
+      data: {labels: data.series.labels, datasets: datasets},
+      options: {
+        maintainAspectRatio: false,
+        interaction: {mode: "index", intersect: false},
+        scales: {
+          x: {grid: {display: false}, ticks: {maxTicksLimit: data.days > 7 ? 10 : 7}},
+          y: {beginAtZero: true, grid: {color: GRID}, title: {display: true, text: "kcal"}},
+        },
+        plugins: {
+          legend: {display: datasets.length > 1, labels: {boxWidth: 24, boxHeight: 2}},
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 0)} kcal`,
+              // Chart.js leaves points with no value out of the tooltip, so
+              // a day with nothing logged gets its own footer line instead.
+              footer: (items) => items.length && data.series.calories[items[0].dataIndex] === null
+                ? "Nothing logged" : "",
+            },
+          },
+        },
+      },
+    });
+
+    if (data.split) {
+      new Chart(document.getElementById("macroChart"), {
+        type: "doughnut",
+        data: {
+          labels: data.split.map((m) => m.label),
+          datasets: [{
+            data: data.split.map((m) => m.pct),
+            backgroundColor: SERIES,
+            borderColor: "#ffffff",
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          maintainAspectRatio: false,
+          cutout: "60%",
+          plugins: {
+            legend: {position: "bottom", labels: {usePointStyle: true, pointStyle: "rectRounded"}},
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const m = data.split[ctx.dataIndex];
+                  return `${m.label}: ${fmt(m.pct, 1)}% (${fmt(m.grams, 1)} g, ${fmt(m.kcal, 0)} kcal from macros)`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}

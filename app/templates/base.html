@@ -22,6 +22,9 @@
           <a class="nav-link" href="{{ url_for('dashboard.day_view') }}">Day view</a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('insights.insights') }}">Insights</a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" href="{{ url_for('settings.goals') }}">Goals</a>
         </li>
         {% endif %}
@@ -45,5 +48,6 @@
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>
