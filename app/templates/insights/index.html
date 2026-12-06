@@ -66,7 +66,7 @@
           </div>
           <table class="table table-sm mt-3 mb-0">
             <thead>
-              <tr><th>Macro</th><th class="text-end">Avg g</th><th class="text-end">kcal</th><th class="text-end">%</th></tr>
+              <tr><th>Macro</th><th class="text-end">Avg g</th><th class="text-end" title="Worked out from grams at 4/4/9 kcal per gram, so the total can differ from the Calories card">kcal (from macros)</th><th class="text-end">%</th></tr>
             </thead>
             <tbody>
               {% for m in data.split %}
@@ -173,9 +173,11 @@
           legend: {display: datasets.length > 1, labels: {boxWidth: 24, boxHeight: 2}},
           tooltip: {
             callbacks: {
-              label: (ctx) => ctx.parsed.y === null
-                ? `${ctx.dataset.label}: nothing logged`
-                : `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 0)} kcal`,
+              label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 0)} kcal`,
+              // Chart.js leaves points with no value out of the tooltip, so
+              // a day with nothing logged gets its own footer line instead.
+              footer: (items) => items.length && data.series.calories[items[0].dataIndex] === null
+                ? "Nothing logged" : "",
             },
           },
         },
@@ -203,7 +205,7 @@
               callbacks: {
                 label: (ctx) => {
                   const m = data.split[ctx.dataIndex];
-                  return `${m.label}: ${fmt(m.pct, 1)}% (${fmt(m.grams, 1)} g, ${fmt(m.kcal, 0)} kcal)`;
+                  return `${m.label}: ${fmt(m.pct, 1)}% (${fmt(m.grams, 1)} g, ${fmt(m.kcal, 0)} kcal from macros)`;
                 },
               },
             },
