@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Edit meal #{{ meal_id }}{% endblock %}
+
+{% block content %}
+<h1>Edit meal</h1>
+
+{% if error %}
+<div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+{% set hint = "Change amounts, clear a row to remove that food, or fill a blank row to add one. A meal needs at least one food; to remove the whole meal, delete it instead." %}
+{% set submit_label = "Save changes" %}
+{% set cancel_url = url_for('meals.meal_detail', meal_id=meal_id) %}
+{% include "meals/_meal_form.html" %}
+{% endblock %}

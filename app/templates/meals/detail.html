@@ -39,7 +39,14 @@
   </tfoot>
 </table>
 
-<a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary">Log another meal</a>
-<a href="{{ url_for('dashboard.day_view', user_id=meal.user_id, date=meal.meal_date) }}"
-   class="btn btn-outline-secondary">See this whole day</a>
+<div class="d-flex flex-wrap gap-2">
+  <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}" class="btn btn-outline-primary">Edit meal</a>
+  <form method="post" action="{{ url_for('meals.delete_meal', meal_id=meal.meal_id) }}"
+        onsubmit="return confirm('Delete this meal and all its foods?');">
+    <button type="submit" class="btn btn-outline-danger">Delete meal</button>
+  </form>
+  <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary">Log another meal</a>
+  <a href="{{ url_for('dashboard.day_view', user_id=meal.user_id, date=meal.meal_date) }}"
+     class="btn btn-outline-secondary">See this whole day</a>
+</div>
 {% endblock %}

@@ -1,6 +1,22 @@
 from app.db import get_connection
 
 
+def _insert_items(cur, meal_id, items):
+    """Add (food_name, grams) pairs to a meal, inside the caller's transaction.
+
+    Raises ValueError if a food name is unknown; the caller rolls back.
+    """
+    for food_name, grams in items:
+        cur.execute("SELECT food_id FROM foods WHERE name = %s", (food_name,))
+        food = cur.fetchone()
+        if food is None:
+            raise ValueError(f'"{food_name}" is not in the food list.')
+        cur.execute(
+            "INSERT INTO meal_items (meal_id, food_id, quantity_g) VALUES (%s, %s, %s)",
+            (meal_id, food["food_id"], grams),
+        )
+
+
 def create_meal(user_id, meal_date, meal_type, items):
     """Save a meal and all of its foods, or save nothing.
 
@@ -14,21 +30,87 @@ def create_meal(user_id, meal_date, meal_type, items):
                 (user_id, meal_date, meal_type),
             )
             meal_id = cur.lastrowid
-
-            for food_name, grams in items:
-                cur.execute("SELECT food_id FROM foods WHERE name = %s", (food_name,))
-                food = cur.fetchone()
-                if food is None:
-                    raise ValueError(f'"{food_name}" is not in the food list.')
-                cur.execute(
-                    "INSERT INTO meal_items (meal_id, food_id, quantity_g) VALUES (%s, %s, %s)",
-                    (meal_id, food["food_id"], grams),
-                )
+            _insert_items(cur, meal_id, items)
         conn.commit()
         return meal_id
     except Exception:
         conn.rollback()
         raise
+    finally:
+        conn.close()
+
+
+def update_meal(meal_id, user_id, meal_date, meal_type, items):
+    """Replace a meal's details and all of its foods, or change nothing.
+
+    Raises LookupError if the meal does not exist, ValueError for an unknown food.
+    """
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            # Lock the row; also tells us the meal exists (UPDATE's rowcount is 0
+            # when nothing changed, so it can't be used for that).
+            cur.execute("SELECT meal_id FROM meals WHERE meal_id = %s FOR UPDATE", (meal_id,))
+            if cur.fetchone() is None:
+                raise LookupError(f"Meal {meal_id} does not exist.")
+
+            cur.execute(
+                "UPDATE meals SET user_id = %s, meal_date = %s, meal_type = %s WHERE meal_id = %s",
+                (user_id, meal_date, meal_type, meal_id),
+            )
+            cur.execute("DELETE FROM meal_items WHERE meal_id = %s", (meal_id,))
+            _insert_items(cur, meal_id, items)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def delete_meal(meal_id):
+    """Delete a meal. Its meal_items rows go with it via ON DELETE CASCADE.
+
+    Returns True if a meal was deleted.
+    """
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            deleted = cur.execute("DELETE FROM meals WHERE meal_id = %s", (meal_id,))
+        conn.commit()
+        return deleted > 0
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def get_meal_for_edit(meal_id):
+    """The meal's raw values for filling in the edit form, or None."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT meal_id, user_id, meal_date, meal_type FROM meals WHERE meal_id = %s",
+                (meal_id,),
+            )
+            meal = cur.fetchone()
+            if meal is None:
+                return None
+
+            cur.execute(
+                """
+                SELECT f.name, mi.quantity_g
+                FROM meal_items mi
+                JOIN foods f ON f.food_id = mi.food_id
+                WHERE mi.meal_id = %s
+                ORDER BY mi.meal_item_id
+                """,
+                (meal_id,),
+            )
+            meal["items"] = cur.fetchall()
+            return meal
     finally:
         conn.close()
 
