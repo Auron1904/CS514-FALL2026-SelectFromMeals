@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from app.routes.auth import login_required
 from app.services import food_service, meal_service
@@ -101,6 +101,7 @@ def new_meal():
         try:
             meal_date, meal_type, items = parse_meal_form(form)
             meal_id = meal_service.create_meal(g.user["user_id"], meal_date, meal_type, items)
+            flash(f"Your {meal_type} was saved.", "success")
             return redirect(url_for("meals.meal_detail", meal_id=meal_id))
         except ValueError as problem:
             error = str(problem)
@@ -119,6 +120,7 @@ def edit_meal(meal_id):
         try:
             meal_date, meal_type, items = parse_meal_form(form)
             meal_service.update_meal(meal_id, user_id, meal_date, meal_type, items)
+            flash("Your changes were saved.", "success")
             return redirect(url_for("meals.meal_detail", meal_id=meal_id))
         except LookupError:
             abort(404)
@@ -153,6 +155,7 @@ def delete_meal(meal_id):
     meal = meal_service.get_meal_for_edit(meal_id, user_id)
     if meal is None or not meal_service.delete_meal(meal_id, user_id):
         abort(404)  # missing or someone else's
+    flash(f"Your {meal['meal_type']} was deleted.", "success")
     return redirect(url_for("dashboard.day_view", date=meal["meal_date"].isoformat()))
 
 

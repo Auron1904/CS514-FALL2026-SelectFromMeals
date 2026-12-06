@@ -1,0 +1,7 @@
+{# Shows a form validation error. Include where `error` is set. #}
+{% if error %}
+<div class="alert alert-danger" role="alert" id="form-error">
+  <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+  <div><strong>Please fix this:</strong> {{ error }}</div>
+</div>
+{% endif %}
