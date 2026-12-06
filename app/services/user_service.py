@@ -66,3 +66,46 @@ def authenticate(username, password):
     del user["password_hash"]
     return user
 
+
+
+GOAL_COLUMNS = ("calorie_goal", "protein_goal_g", "carbs_goal_g", "fat_goal_g")
+
+
+def get_goals(user_id):
+    """The user's daily goals as a dict of the GOAL_COLUMNS; a goal that
+    isn't set is None. Returns None if the user doesn't exist."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT calorie_goal, protein_goal_g, carbs_goal_g, fat_goal_g
+                FROM users
+                WHERE user_id = %s
+                """,
+                (user_id,),
+            )
+            return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def update_goals(user_id, calorie_goal, protein_goal_g, carbs_goal_g, fat_goal_g):
+    """Replace the user's daily goals. Pass None to clear a goal."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE users
+                SET calorie_goal = %s, protein_goal_g = %s, carbs_goal_g = %s, fat_goal_g = %s
+                WHERE user_id = %s
+                """,
+                (calorie_goal, protein_goal_g, carbs_goal_g, fat_goal_g, user_id),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

@@ -11,10 +11,11 @@ def create_app():
     app.config["SECRET_KEY"] = config.SECRET_KEY
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-    from app.routes import auth, dashboard, meals
+    from app.routes import auth, dashboard, meals, settings
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(meals.bp)
+    app.register_blueprint(settings.bp)
 
     return app

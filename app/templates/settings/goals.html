@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Daily goals{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-sm-10 col-md-8 col-lg-6">
+    <h1 class="h3 mb-3">Daily goals</h1>
+    <p class="text-muted">Your day view shows progress against these goals.
+       Leave a macro goal blank if you don't want to track it.</p>
+
+    {% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    <form method="post">
+      <div class="mb-3">
+        <label class="form-label" for="calorie_goal">Calories</label>
+        <div class="input-group">
+          <input type="number" class="form-control" id="calorie_goal" name="calorie_goal"
+                 value="{{ form.calorie_goal }}" min="1" max="20000" step="1"
+                 required autofocus>
+          <span class="input-group-text">kcal</span>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        {% for field, label in macro_fields %}
+        <div class="col-sm-4">
+          <label class="form-label" for="{{ field }}">{{ label }} <span class="text-muted small">(optional)</span></label>
+          <div class="input-group">
+            <input type="number" class="form-control" id="{{ field }}" name="{{ field }}"
+                   value="{{ form[field] }}" min="0.1" max="2000" step="0.1">
+            <span class="input-group-text">g</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save goals</button>
+      <a href="{{ url_for('dashboard.day_view') }}" class="btn btn-link">Cancel</a>
+    </form>
+
+    {% if has_goals %}
+    <hr class="my-4">
+    {# A separate form, so clearing doesn't trip the required calorie field. #}
+    <form method="post">
+      <input type="hidden" name="action" value="clear">
+      <button type="submit" class="btn btn-outline-danger btn-sm">Clear all goals</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
