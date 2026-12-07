@@ -1,166 +1,176 @@
 {% extends "base.html" %}
+{% from "partials/nutrition_summary.html" import summary %}
 
 {% block title %}Insights{% endblock %}
 
 {% block band %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
-  <h1 class="page-title mb-0">Insights</h1>
-  <div class="btn-group" role="group" aria-label="Time range">
+<div class="head-row mb-4">
+  <div>
+    <h1>Insights</h1>
+    <p class="meta mb-0" id="range-label">{{ data.start }} to {{ data.end }} · meals logged on {{ data.days_logged }} of {{ data.days }} days</p>
+  </div>
+  <nav class="segmented" aria-label="Time range">
     {% for w in windows %}
-    <a href="{{ url_for('insights.insights', days=w) }}"
-       class="btn btn-sm {{ 'btn-primary' if w == data.days else 'btn-outline-primary' }}"
+    <a href="{{ url_for('insights.insights', days=w) }}" class="btn btn-sm{% if w == data.days %} is-current{% endif %}"
        {% if w == data.days %}aria-current="page"{% endif %}>Last {{ w }} days</a>
     {% endfor %}
-  </div>
+  </nav>
 </div>
-<p class="page-subtitle">{{ data.start }} to {{ data.end }} · logged {{ data.days_logged }} of {{ data.days }} days</p>
+
 {% if data.averages %}
-  {% set avg = data.averages %}
-  <h2 class="section-label">Daily average (days with meals logged)</h2>
-  <div class="row g-3">
-    {% for label, cls, icon, value, unit in [("Calories", "macro-cal", "fire", "{:,.0f}".format(avg.calories), "kcal"),
-                                             ("Protein", "macro-protein", "egg", "%.1f"|format(avg.protein_g), "g"),
-                                             ("Carbs", "macro-carbs", "basket", "%.1f"|format(avg.carbs_g), "g"),
-                                             ("Fat", "macro-fat", "droplet", "%.1f"|format(avg.fat_g), "g")] %}
-    <div class="col-6 col-lg-3">
-      <div class="card stat-card {{ cls }}"><div class="card-body">
-        <span class="stat-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
-        <div class="stat-value">{{ value }}<span class="stat-unit">{{ unit }}</span></div>
-        <div class="stat-label">{{ label }}</div>
-      </div></div>
-    </div>
-    {% endfor %}
-  </div>
+  {% set goal_note = ("Your goal is " ~ "{:,.0f}".format(data.calorie_goal) ~ " kcal") if data.calorie_goal is not none else none %}
+  <h2 class="section-label-ui mb-3">Daily average <span class="text-muted fw-normal">on days with meals logged</span></h2>
+  {{ summary(data.averages, heading="Daily averages", goal_note=goal_note) }}
 {% endif %}
 {% endblock %}
 
 {% block content %}
-
 {% if not data.averages %}
-  <div class="card"><div class="empty-state">
-    <img class="empty-art" src="{{ url_for('static', filename='img/chart-empty.svg') }}" alt="">
-    <h2>No meals logged in the last {{ data.days }} days</h2>
-    <p>Log a few meals and your calorie trend and macro split will show up here.</p>
-    <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Log a meal</a>
-  </div></div>
+  <div class="panel">
+    <div class="empty-state">
+      <img src="{{ url_for('static', filename='img/chart-empty.svg') }}" alt="" width="128" height="96">
+      <h2>No meals in the last {{ data.days }} days</h2>
+      <div class="query">SELECT * FROM meals WHERE day &gt;= '{{ data.start }}' → 0 rows</div>
+      <p>Log a few meals and your calorie trend and macro split appear here.</p>
+      <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Log a meal</a>
+    </div>
+  </div>
 {% else %}
-  {% set avg = data.averages %}
-
-  <div class="row g-4 mb-4">
+  <div class="row g-4">
     <div class="col-lg-8">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Daily calories</h2>
-        {% if data.calorie_goal is none %}
-          <p class="small text-muted mb-2">
-            <a href="{{ url_for('settings.goals') }}">Set a calorie goal</a> to see it as a reference line.
-          </p>
-        {% endif %}
-        <div style="position: relative; height: 300px;">
+      <section class="panel panel-pad" aria-labelledby="cal-heading">
+        <h2 id="cal-heading" class="mb-1">Calories per day</h2>
+        <p class="chart-note mt-0 mb-3">
+          Days with nothing logged are left as gaps.
+          {% if data.calorie_goal is none %}<a href="{{ url_for('settings.goals') }}">Set a calorie goal</a> to draw it as a line.{% else %}The dashed line is your goal.{% endif %}
+        </p>
+        <div class="chart-box">
           <canvas id="calorieChart" role="img"
-                  aria-label="Line chart of daily calories for the last {{ data.days }} days"></canvas>
+                  aria-label="Line chart of calories per day for the last {{ data.days }} days. The same numbers are in the table below."></canvas>
         </div>
-        <p class="small text-muted mt-2 mb-0">Days with nothing logged are left as gaps.</p>
-      </div></div>
+        <details class="data-details">
+          <summary>Show the numbers</summary>
+          <div class="table-wrap">
+            <table class="table table-sm">
+              <thead><tr><th scope="col">Day</th><th scope="col" class="num">Calories</th></tr></thead>
+              <tbody>
+                {% for label in data.series.labels %}
+                {% set v = data.series.calories[loop.index0] %}
+                <tr><td data-date="{{ label }}">{{ label }}</td><td class="num">{{ "{:,.0f}".format(v) ~ " kcal" if v is not none else "Nothing logged" }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
     </div>
 
     <div class="col-lg-4">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Macro split</h2>
-        <p class="small text-muted">Share of calories from each macro (4 kcal/g protein and carbs, 9 kcal/g fat).</p>
+      <section class="panel panel-pad" aria-labelledby="split-heading">
+        <h2 id="split-heading" class="mb-1">Macro split</h2>
+        <p class="chart-note mt-0 mb-3">Share of calories from each macro, at 4&nbsp;kcal per gram of protein or carbs and 9 per gram of fat. It can differ a little from logged calories.</p>
         {% if data.split %}
-          <div style="position: relative; height: 220px;">
-            <canvas id="macroChart" role="img" aria-label="Doughnut chart of the macro split"></canvas>
+          <div class="chart-box-sm">
+            <canvas id="macroChart" role="img" aria-label="Doughnut chart of the macro split. The same numbers are in the table below."></canvas>
           </div>
-          <div class="table-responsive mt-3">
-          <table class="table table-sm mb-0">
+          <table class="table table-sm mt-3">
             <thead>
-              <tr><th>Macro</th><th class="text-end">Avg g</th><th class="text-end" title="Worked out from grams at 4/4/9 kcal per gram, so the total can differ from the Calories card">kcal (from macros)</th><th class="text-end">%</th></tr>
+              <tr><th scope="col">Macro</th><th scope="col" class="num">Avg per day</th><th scope="col" class="num">Share</th></tr>
             </thead>
             <tbody>
               {% for m in data.split %}
               <tr>
-                <td><span class="macro-dot macro-{{ m.label|lower }}" aria-hidden="true"></span>{{ m.label }}</td>
-                <td class="text-end">{{ "%.1f"|format(m.grams) }}</td>
-                <td class="text-end">{{ "%.0f"|format(m.kcal) }}</td>
-                <td class="text-end">{{ "%.1f"|format(m.pct) }}</td>
+                <th scope="row" class="fw-normal nowrap"><span class="swatch macro-{{ m.label|lower }} me-2" aria-hidden="true"></span>{{ m.label }}</th>
+                <td class="num">{{ "%.1f"|format(m.grams) }}<span class="unit">g</span></td>
+                <td class="num">{{ "%.0f"|format(m.pct) }}%</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
-          </div>
         {% else %}
           <p class="text-muted mb-0">The foods logged in this period have no protein, carbs or fat to show.</p>
         {% endif %}
-      </div></div>
+      </section>
     </div>
   </div>
 
   {% if data.by_meal_type %}
-  <div class="card table-card mb-4">
-    <div class="card-header"><h2 class="h6 mb-0 fw-bold">By meal type</h2></div>
-    <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead>
-        <tr><th>Meal</th><th class="text-end">Meals logged</th><th class="text-end">Avg calories per meal</th></tr>
-      </thead>
-      <tbody>
-        {% for row in data.by_meal_type %}
-        <tr>
-          <td>{{ row.meal_type|capitalize }}</td>
-          <td class="text-end">{{ row.meals }}</td>
-          <td class="text-end">{{ "{:,.0f}".format(row.avg_calories) }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <section class="panel mt-4" aria-labelledby="type-heading">
+    <div class="panel-head"><h2 id="type-heading">By meal</h2></div>
+    <div class="table-wrap">
+      <table class="table align-middle">
+        <thead>
+          <tr><th scope="col">Meal</th><th scope="col" class="num">Times logged</th><th scope="col" class="num">Average calories</th></tr>
+        </thead>
+        <tbody>
+          {% for row in data.by_meal_type %}
+          <tr>
+            <th scope="row" class="fw-normal">
+              <span class="meal-cell"><img class="meal-img" src="{{ url_for('static', filename='img/meal-' ~ row.meal_type ~ '.svg') }}" alt="" width="40" height="40">{{ row.meal_type|capitalize }}</span>
+            </th>
+            <td class="num">{{ row.meals }}</td>
+            <td class="num">{{ "{:,.0f}".format(row.avg_calories) }}<span class="unit">kcal</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </div>
+  </section>
   {% endif %}
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
+<script>
+  // Short, readable dates ("Nov 7") wherever an ISO date is shown.
+  (function () {
+    const short = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
+    window.sfmShortDate = short;
+    document.querySelectorAll("[data-date]").forEach((el) => { el.textContent = short(el.dataset.date); });
+    const range = document.getElementById("range-label");
+    if (range) range.textContent = `${short({{ data.start|tojson }})} to ${short({{ data.end|tojson }})} · meals logged on {{ data.days_logged }} of {{ data.days }} days`;
+  })();
+</script>
 {% if data.averages %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
   (function () {
-    if (typeof Chart === "undefined") return;  // CDN unavailable: the cards and tables still show.
+    if (typeof Chart === "undefined") return;  // CDN unavailable: the tables still show the numbers.
 
     const data = {{ data|tojson }};
-    // Colors come from the theme in style.css, so charts match the rest of the site.
+    // Colors and fonts come from the theme in style.css.
     const css = getComputedStyle(document.documentElement);
     const v = (name) => css.getPropertyValue(name).trim();
     const MACRO = {Protein: v("--sfm-protein"), Carbs: v("--sfm-carbs"), Fat: v("--sfm-fat")};
-    const CAL = v("--sfm-cal");
-    const TEXT_SECONDARY = v("--sfm-muted");
-    const GRID = "rgba(0, 0, 0, 0.08)";
-    const fmt = (v, digits) => v.toLocaleString(undefined, {maximumFractionDigits: digits});
+    const INK = v("--ink"), MUTED = v("--muted"), LINE = v("--line"), ACCENT = v("--accent"), SURFACE = v("--surface");
+    const fmt = (x, digits) => x.toLocaleString(undefined, {maximumFractionDigits: digits});
+    const short = window.sfmShortDate;
 
-    Chart.defaults.color = TEXT_SECONDARY;
-    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = MUTED;
+    Chart.defaults.font.family = v("--font-ui");
+    Chart.defaults.font.size = 12;
 
     const datasets = [{
       label: "Calories",
       data: data.series.calories,
-      borderColor: CAL,
-      backgroundColor: CAL,
+      borderColor: ACCENT,
+      backgroundColor: ACCENT,
       borderWidth: 2,
-      pointRadius: 4,
-      clip: 8,  // keep a point on the first or last day from being cut in half
-      pointHoverRadius: 6,
-      pointBorderColor: "#ffffff",
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      pointBorderColor: SURFACE,
       pointBorderWidth: 2,
+      clip: 8,
       spanGaps: false,
-      tension: 0.2,
+      tension: 0.25,
     }];
     if (data.calorie_goal !== null) {
       datasets.push({
         label: "Goal",
         data: data.series.labels.map(() => data.calorie_goal),
-        borderColor: TEXT_SECONDARY,
-        backgroundColor: TEXT_SECONDARY,
-        borderDash: [6, 4],
-        borderWidth: 2,
+        borderColor: INK,
+        borderDash: [5, 5],
+        borderWidth: 1.5,
         pointRadius: 0,
         pointHoverRadius: 0,
         fill: false,
@@ -169,23 +179,23 @@
 
     new Chart(document.getElementById("calorieChart"), {
       type: "line",
-      data: {labels: data.series.labels, datasets: datasets},
+      data: {labels: data.series.labels.map(short), datasets: datasets},
       options: {
         maintainAspectRatio: false,
         interaction: {mode: "index", intersect: false},
         scales: {
-          x: {grid: {display: false}, ticks: {maxTicksLimit: data.days > 7 ? 10 : 7}},
-          y: {beginAtZero: true, grid: {color: GRID}, title: {display: true, text: "kcal"}},
+          x: {grid: {display: false}, border: {color: LINE}, ticks: {maxTicksLimit: data.days > 7 ? 8 : 7, maxRotation: 0}},
+          y: {beginAtZero: true, grid: {color: LINE}, border: {display: false},
+              ticks: {callback: (val) => fmt(val, 0)}, title: {display: true, text: "kcal"}},
         },
         plugins: {
-          legend: {display: datasets.length > 1, labels: {boxWidth: 24, boxHeight: 2}},
+          legend: {display: datasets.length > 1, align: "end", labels: {boxWidth: 18, boxHeight: 2, color: MUTED}},
           tooltip: {
+            backgroundColor: INK,
+            padding: 10,
             callbacks: {
               label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y, 0)} kcal`,
-              // Chart.js leaves points with no value out of the tooltip, so
-              // a day with nothing logged gets its own footer line instead.
-              footer: (items) => items.length && data.series.calories[items[0].dataIndex] === null
-                ? "Nothing logged" : "",
+              footer: (items) => items.length && data.series.calories[items[0].dataIndex] === null ? "Nothing logged" : "",
             },
           },
         },
@@ -200,20 +210,21 @@
           datasets: [{
             data: data.split.map((m) => m.pct),
             backgroundColor: data.split.map((m) => MACRO[m.label]),
-            borderColor: "#ffffff",
-            borderWidth: 2,
+            borderColor: SURFACE,
+            borderWidth: 3,
           }],
         },
         options: {
           maintainAspectRatio: false,
-          cutout: "60%",
+          cutout: "62%",
           plugins: {
-            legend: {position: "bottom", labels: {usePointStyle: true, pointStyle: "rectRounded"}},
+            legend: {display: false},
             tooltip: {
+              backgroundColor: INK,
               callbacks: {
                 label: (ctx) => {
                   const m = data.split[ctx.dataIndex];
-                  return `${m.label}: ${fmt(m.pct, 1)}% (${fmt(m.grams, 1)} g, ${fmt(m.kcal, 0)} kcal from macros)`;
+                  return `${m.label}: ${fmt(m.pct, 0)}% (${fmt(m.grams, 1)} g a day)`;
                 },
               },
             },
