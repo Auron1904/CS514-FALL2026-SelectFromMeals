@@ -142,4 +142,4 @@ Food data comes from the Kaggle dataset [food nutrition dataset](https://www.kag
 
 ## AI usage
 
-TODO: filled in by the team
+Phase2: Claude: User authentication and creation. Frontend design overhaul from phase 1. 
