@@ -1,58 +1,54 @@
 {% extends "base.html" %}
 
-{% block title %}Register{% endblock %}
+{% block title %}Create an account{% endblock %}
 
 {% block content %}
-<div class="card auth-split">
-  <div class="row g-0">
-    <div class="col-md-6 auth-art d-none d-md-flex">
-      <img src="{{ url_for('static', filename='img/hero-plate.svg') }}" alt="" width="360" height="320">
-      <h2>Know what is on your plate.</h2>
-      <p>Log meals in grams and see calories and macros add up for each meal and each day.</p>
-      <div class="macro-legend" aria-hidden="true">
-        <span><span class="macro-dot macro-cal"></span>Calories</span>
-        <span><span class="macro-dot macro-protein"></span>Protein</span>
-        <span><span class="macro-dot macro-carbs"></span>Carbs</span>
-        <span><span class="macro-dot macro-fat"></span>Fat</span>
-      </div>
+<div class="auth">
+  <h1>Create an account</h1>
+  <p class="lede">It takes a minute. Then log your first meal.</p>
+
+  {% include "partials/form_error.html" %}
+
+  <form method="post" class="panel panel-pad" id="register-form">
+    <div class="mb-3">
+      <label class="form-label" for="username">Username</label>
+      <input type="text" class="form-control" id="username" name="username"
+             value="{{ form.username }}" autocomplete="username" aria-describedby="username-help"
+             minlength="3" maxlength="50" pattern="[A-Za-z0-9_]+" required autofocus>
+      <div class="form-text" id="username-help">3 to 50 letters, digits or underscores.</div>
     </div>
-    <div class="col-md-6">
-      <div class="card-body p-4 p-lg-5">
-    <h1 class="h3 mb-1">Create an account</h1>
-    <p class="text-muted mb-4">Start logging meals in under a minute.</p>
-
-    {% include "partials/form_error.html" %}
-
-    <form method="post">
-      <div class="mb-3">
-        <label class="form-label" for="username">Username</label>
-        <input type="text" class="form-control" id="username" name="username"
-               value="{{ form.username }}" autocomplete="username" aria-describedby="username-help"
-               minlength="3" maxlength="50" pattern="[A-Za-z0-9_]+" required autofocus>
-        <div class="form-text" id="username-help">3 to 50 letters, digits or underscores.</div>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="email">Email</label>
-        <input type="email" class="form-control" id="email" name="email"
-               value="{{ form.email }}" autocomplete="email" maxlength="100" required>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="password">Password</label>
-        <input type="password" class="form-control" id="password" name="password"
-               autocomplete="new-password" minlength="8" aria-describedby="password-help" required>
-        <div class="form-text" id="password-help">At least 8 characters.</div>
-      </div>
-      <div class="mb-4">
-        <label class="form-label" for="confirm">Confirm password</label>
-        <input type="password" class="form-control" id="confirm" name="confirm"
-               autocomplete="new-password" minlength="8" required>
-      </div>
-      <button type="submit" class="btn btn-primary w-100">Create account</button>
-    </form>
-
-    <p class="mt-4 mb-0 text-muted text-center">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
-      </div>
+    <div class="mb-3">
+      <label class="form-label" for="email">Email</label>
+      <input type="email" class="form-control" id="email" name="email"
+             value="{{ form.email }}" autocomplete="email" maxlength="100" required>
     </div>
-  </div>
+    <div class="mb-3">
+      <label class="form-label" for="password">Password</label>
+      <input type="password" class="form-control" id="password" name="password"
+             autocomplete="new-password" minlength="8" aria-describedby="password-help" required>
+      <div class="form-text" id="password-help">At least 8 characters.</div>
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="confirm">Confirm password</label>
+      <input type="password" class="form-control" id="confirm" name="confirm"
+             autocomplete="new-password" minlength="8" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Create account</button>
+  </form>
+
+  <p class="switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Catch a password mismatch before submitting. The server checks it too.
+  (function () {
+    const pw = document.getElementById("password");
+    const confirm = document.getElementById("confirm");
+    const check = () => confirm.setCustomValidity(confirm.value && confirm.value !== pw.value ? "The passwords don't match." : "");
+    pw.addEventListener("input", check);
+    confirm.addEventListener("input", check);
+  })();
+</script>
 {% endblock %}

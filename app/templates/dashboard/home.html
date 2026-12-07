@@ -1,71 +1,138 @@
 {% extends "base.html" %}
+{% from "partials/nutrition_summary.html" import summary %}
+
+{% block title %}{% if g.user %}Today{% else %}SELECT * FROM Meals{% endif %}{% endblock %}
 
 {% block band %}
-<div class="row align-items-center g-4 band-hero">
-  <div class="col-md-7">
-    <h1>
-      {% if g.user %}Welcome back, {{ g.user.username }}.{% else %}Track what you eat, gram by gram.{% endif %}
-    </h1>
-    <p class="lead mb-3">Log your meals and see calories, protein, carbs and fat for every meal and every day.</p>
-    <p class="hero-stat mb-4">
-      <i class="bi bi-database" aria-hidden="true"></i>
-      <span><strong>{{ "{:,}".format(food_count) }}</strong> foods in the database</span>
-    </p>
-    <div class="d-flex flex-wrap gap-2">
-      {% if g.user %}
-        <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary btn-lg"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Log a meal</a>
-        <a href="{{ url_for('dashboard.day_view') }}" class="btn btn-outline-light btn-lg">See today</a>
-      {% else %}
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create a free account</a>
-        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg">Log in</a>
-      {% endif %}
-    </div>
+{% if g.user and today %}
+<div class="head-row mb-4">
+  <div>
+    <h1 id="greeting">Hello, {{ g.user.username }}</h1>
+    <p class="meta mb-0">Today so far{% if today.meals %} · {{ today.meals|length }} meal{{ "s" if today.meals|length != 1 }} logged{% endif %}</p>
   </div>
-  <div class="col-md-5 d-none d-md-block">
-    <img class="band-art" src="{{ url_for('static', filename='img/hero-plate.svg') }}" alt="" width="360" height="320">
+  <div class="head-actions">
+    <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary" id="log-next"><i class="bi bi-plus-lg" aria-hidden="true"></i>Log a meal</a>
   </div>
 </div>
+{{ summary(today.totals, today.progress, heading="Today's totals") }}
+{% endif %}
 {% endblock %}
 
 {% block content %}
-
-{% if g.user %}
-<h2 class="section-label">Quick links</h2>
-<div class="row g-3">
-  {% for url, icon, color, title, text in [
-       (url_for('meals.new_meal'), 'plus-circle', 'macro-cal', 'Log a meal', 'Add foods and grams to breakfast, lunch, dinner or a snack.'),
-       (url_for('dashboard.day_view'), 'journal-text', 'macro-protein', "Today's diary", 'Totals and goal progress for today.'),
-       (url_for('meals.food_search'), 'search', 'macro-carbs', 'Search foods', 'Look up nutrition per 100 g.'),
-       (url_for('insights.insights'), 'bar-chart-line', 'macro-fat', 'Insights', 'Calorie trends and your macro split.'),
-     ] %}
-  <div class="col-sm-6 col-lg-3">
-    <a href="{{ url }}" class="card card-body quick-link {{ color }}">
-      <span class="ql-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
-      <span>
-        <span class="ql-title d-block">{{ title }}</span>
-        <span class="ql-text d-block">{{ text }}</span>
-      </span>
-    </a>
+{% if g.user and today %}
+<div class="row g-4 mt-1">
+  <div class="col-lg-7">
+    <section class="panel panel-pad" aria-labelledby="today-meals">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 id="today-meals" class="mb-0">Today's meals</h2>
+        <a href="{{ url_for('dashboard.day_view') }}" class="small">Open diary</a>
+      </div>
+      {% if today.meals %}
+      <ul class="today-meals">
+        {% for meal in today.meals %}
+        <li>
+          <img class="meal-img" src="{{ url_for('static', filename='img/meal-' ~ meal.meal_type ~ '.svg') }}" alt="" width="40" height="40">
+          <a href="{{ url_for('meals.meal_detail', meal_id=meal.meal_id) }}">{{ meal.meal_type|capitalize }}</a>
+          <span class="text-muted small">{{ meal.item_count }} food{{ "s" if meal.item_count != 1 }}</span>
+          <span class="kcal">{{ "{:,.0f}".format(meal.calories) }}<span class="unit">kcal</span></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-muted mb-0 mt-3">Nothing yet today. Your first meal starts the day's totals.</p>
+      {% endif %}
+    </section>
   </div>
-  {% endfor %}
+  <div class="col-lg-5">
+    <section class="panel panel-pad" aria-labelledby="shortcuts">
+      <h2 id="shortcuts" class="mb-3">Look something up</h2>
+      <form method="get" action="{{ url_for('meals.food_search') }}" role="search" class="d-flex gap-2">
+        <label class="visually-hidden" for="home-q">Food name</label>
+        <input type="search" id="home-q" name="q" class="form-control" placeholder="Search {{ '{:,}'.format(food_count) }} foods">
+        <button type="submit" class="btn btn-secondary">Search</button>
+      </form>
+      <p class="small text-muted mt-3 mb-0">
+        {% if not today.progress %}<a href="{{ url_for('settings.goals') }}">Set daily goals</a> to track progress. {% endif %}
+        See your week in <a href="{{ url_for('insights.insights') }}">Insights</a>.
+      </p>
+    </section>
+  </div>
 </div>
 {% else %}
-<div class="row g-3">
-  {% for icon, color, title, text in [
-       ('egg-fried', 'macro-cal', 'Log meals', 'Pick foods from a list and enter grams.'),
-       ('pie-chart', 'macro-protein', 'See your macros', 'Per-meal and per-day totals, worked out for you.'),
-       ('bullseye', 'macro-carbs', 'Set goals', 'Daily calorie and macro targets with progress bars.'),
-     ] %}
-  <div class="col-md-4">
-    <div class="card card-body quick-link {{ color }}">
-      <span class="ql-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
-      <span>
-        <span class="ql-title d-block">{{ title }}</span>
-        <span class="ql-text d-block">{{ text }}</span>
-      </span>
+<section class="landing">
+  <div class="row g-5 align-items-center">
+    <div class="col-lg-6">
+      <h1>Every gram, <em>accounted</em> for.</h1>
+      <p class="lede">Log what you eat, food by food in grams. See calories, protein, carbs and fat for every meal and every day, measured against your own goals. Honest numbers from a reference table of {{ "{:,}".format(food_count) }} foods.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create a free account</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-lg">Log in</a>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      {# An example of the diary, built from sample numbers. #}
+      <figure class="panel sample-day mb-0" aria-label="Example of a day in the diary, with sample numbers">
+        <div class="panel-head">
+          <h2 class="fs-5">Tuesday</h2>
+          <span class="sample-tag">Example day</span>
+        </div>
+        <table class="table mb-0">
+          <thead><tr><th scope="col">Meal</th><th scope="col" class="num">Calories</th><th scope="col" class="num">Protein</th></tr></thead>
+          <tbody>
+            {% for type, foods, kcal, protein in [
+                 ("breakfast", "Oats, Bananas, raw", 412, "13.6"),
+                 ("lunch", "Rice, white, ckd · Broccoli, ckd", 586, "31.2"),
+                 ("dinner", "Salmon, baked · Avocados, raw", 721, "44.8"),
+               ] %}
+            <tr>
+              <td>
+                <span class="meal-cell">
+                  <img class="meal-img" src="{{ url_for('static', filename='img/meal-' ~ type ~ '.svg') }}" alt="" width="40" height="40">
+                  <span><strong>{{ type|capitalize }}</strong><span class="meal-foods">{{ foods }}</span></span>
+                </span>
+              </td>
+              <td class="num">{{ kcal }}<span class="unit">kcal</span></td>
+              <td class="num">{{ protein }}<span class="unit">g</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr><th scope="row">Day total</th><td class="num">1,719<span class="unit">kcal</span></td><td class="num">89.6<span class="unit">g</span></td></tr></tfoot>
+        </table>
+      </figure>
     </div>
   </div>
-  {% endfor %}
-</div>
+</section>
+
+<section class="points" aria-label="How it works">
+  <div>
+    <h2>Grams, not guesses</h2>
+    <p>Pick each food from the reference table and enter what you ate. Totals are worked out per 100&nbsp;g, by the database.</p>
+  </div>
+  <div>
+    <h2>Every meal, every day</h2>
+    <p>Breakfast, lunch, dinner and snacks add up into a daily diary you can step through day by day.</p>
+  </div>
+  <div>
+    <h2>Goals without the guilt</h2>
+    <p>Set a calorie goal and, if you like, protein, carbs and fat. Going over is shown as information, not an alarm.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if g.user and today %}
+<script>
+  // Greeting and "Log breakfast/lunch/..." from the local time of day.
+  (function () {
+    const h = new Date().getHours();
+    const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    document.getElementById("greeting").textContent = part + ", " + {{ g.user.username|tojson }};
+    const t = h < 10.5 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
+    const link = document.getElementById("log-next");
+    link.href += (link.href.includes("?") ? "&" : "?") + "type=" + t;
+    link.lastChild.textContent = "Log " + t;
+  })();
+</script>
 {% endif %}
 {% endblock %}
