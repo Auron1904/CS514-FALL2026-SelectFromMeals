@@ -1,0 +1,3 @@
+{
+  "buildCommand": "mkdir -p public && cp -r app/static public/static"
+}

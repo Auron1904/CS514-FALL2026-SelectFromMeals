@@ -1,0 +1,8 @@
+# Upload only what the app needs at runtime.
+/*
+!/app
+!/index.py
+!/config.py
+!/requirements.txt
+!/vercel.json
+**/__pycache__
