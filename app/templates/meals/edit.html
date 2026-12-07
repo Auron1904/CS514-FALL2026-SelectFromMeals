@@ -1,25 +1,26 @@
 {% extends "base.html" %}
 
-{% block title %}Edit meal #{{ meal_id }}{% endblock %}
+{% block title %}Edit {{ form.meal_type or "meal" }}{% endblock %}
 
 {% block band %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-lg-9 col-xl-8">
-    <h1 class="page-title">Edit meal</h1>
-    <p class="page-subtitle">Saving replaces this meal's foods with the rows below.</p>
+    <a class="back-link" href="{{ url_for('meals.meal_detail', meal_id=meal_id) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to the meal</a>
+    <h1>Edit {{ form.meal_type or "meal" }}</h1>
+    <p class="lede">Change amounts, clear a row to remove a food, or add another.</p>
   </div>
 </div>
 {% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-lg-9 col-xl-8">
-
     {% include "partials/form_error.html" %}
 
-    {% set hint = "Change amounts, clear a row to remove that food, or fill a blank row to add one. A meal needs at least one food; to remove the whole meal, delete it instead." %}
+    {% set hint = "A meal needs at least one food. To remove the whole meal, delete it from the meal page." %}
     {% set submit_label = "Save changes" %}
     {% set cancel_url = url_for('meals.meal_detail', meal_id=meal_id) %}
+    {% set guess_type = false %}
     {% include "meals/_meal_form.html" %}
   </div>
 </div>

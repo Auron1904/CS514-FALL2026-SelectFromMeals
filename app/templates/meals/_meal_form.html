@@ -1,67 +1,232 @@
-<form method="post">
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-calendar3 me-2 text-muted" aria-hidden="true"></i>When</div>
-    <div class="card-body">
-      <div class="row g-3">
-        <div class="col-sm-6">
-          <label class="form-label" for="meal_date">Date</label>
-          <input type="date" class="form-control" id="meal_date" name="meal_date" value="{{ form.meal_date }}" required>
-        </div>
-        <div class="col-sm-6">
-          <label class="form-label" for="meal_type">Meal</label>
-          <select class="form-select" id="meal_type" name="meal_type" required>
-            {% for t in meal_types %}
-            <option value="{{ t }}" {% if t == form.meal_type %}selected{% endif %}>{{ t|capitalize }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-    </div>
+{# Shared by new.html and edit.html. Expects form, meal_types, problems,
+   hint, submit_label, cancel_url and (optionally) guess_type. #}
+{% macro food_row(i, row, problem=None) %}
+{% set n = i + 1 %}
+{% set has_problem = problem is not none %}
+<div class="food-row" data-row>
+  <div class="food-name-field">
+    <label class="visually-hidden" for="food_name_{{ n }}" data-label-for="name">Food {{ n }}</label>
+    <input type="text" id="food_name_{{ n }}" name="food_name" list="food-suggest"
+           class="form-control{% if has_problem %} is-invalid{% endif %}"
+           placeholder="Start typing, e.g. oats or broccoli" value="{{ row.name }}" autocomplete="off"
+           {% if has_problem %}aria-invalid="true" aria-describedby="row_problem_{{ n }}"{% endif %}>
   </div>
-
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-basket me-2 text-muted" aria-hidden="true"></i>Foods</div>
-    <div class="card-body">
-      <p class="form-text mt-0 mb-3" id="foods-hint">{{ hint }}</p>
-
-      <div class="row g-2 d-none d-md-flex mb-1" aria-hidden="true">
-        <div class="col-md-1"></div>
-        <div class="col-md-8 form-label mb-0">Food</div>
-        <div class="col-md-3 form-label mb-0">Amount</div>
-      </div>
-
-      {% for row in form.rows %}
-      <div class="row g-2 align-items-center food-row">
-        <div class="col-auto col-md-1 text-md-center">
-          <span class="row-num" aria-hidden="true">{{ loop.index }}</span>
-        </div>
-        <div class="col col-md-8">
-          <label class="visually-hidden" for="food_name_{{ loop.index }}">Food {{ loop.index }}</label>
-          <input type="text" id="food_name_{{ loop.index }}" name="food_name" list="food-list" class="form-control"
-                 placeholder="Search a food, e.g. chicken breast" value="{{ row.name }}"
-                 autocomplete="off" aria-describedby="foods-hint">
-        </div>
-        <div class="col-12 col-md-3 ps-5 ps-md-1">
-          <label class="visually-hidden" for="grams_{{ loop.index }}">Grams of food {{ loop.index }}</label>
-          <div class="input-group">
-            <input type="number" id="grams_{{ loop.index }}" name="grams" class="form-control" placeholder="100"
-                   min="0.1" max="99999" step="any" inputmode="decimal" value="{{ row.grams }}">
-            <span class="input-group-text">g</span>
-          </div>
-        </div>
-      </div>
-      {% endfor %}
-
-      <datalist id="food-list">
-        {% for name in food_names %}<option value="{{ name }}">{% endfor %}
-      </datalist>
-    </div>
+  <div class="unit-field">
+    <label class="visually-hidden" for="grams_{{ n }}" data-label-for="grams">Grams of food {{ n }}</label>
+    <input type="number" id="grams_{{ n }}" name="grams" class="form-control{% if has_problem %} is-invalid{% endif %}"
+           min="0.1" max="99999" step="any" inputmode="decimal" value="{{ row.grams }}">
+    <span class="unit-suffix" aria-hidden="true">g</span>
   </div>
-
-  <div class="d-flex flex-wrap gap-2 actions-stack">
-    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ submit_label }}</button>
-    {% if cancel_url %}
-    <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+  <div class="row-kcal js-only" data-kcal aria-hidden="true"></div>
+  <button type="button" class="btn btn-quiet btn-icon row-remove js-only" data-remove aria-label="Remove food {{ n }}">
+    <i class="bi bi-x-lg" aria-hidden="true"></i>
+  </button>
+  {% if has_problem %}
+  <div class="row-problem field-error" id="row_problem_{{ n }}">
+    {% if problem %}
+      “{{ row.name }}” isn't in the food list. Did you mean:
+      <div class="suggestions">
+        {% for name in problem %}
+        <button type="button" class="btn btn-secondary btn-sm" data-fill="{{ name }}">{{ name }}</button>
+        {% endfor %}
+      </div>
+    {% elif row.name %}
+      Check this row: the food must come from the list and the amount must be more than 0&nbsp;g.
+    {% else %}
+      Add a food name for this amount.
     {% endif %}
   </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<form method="post" id="meal-form" data-guess-type="{{ 'true' if guess_type else 'false' }}">
+  <section class="form-section">
+    <div class="row g-4">
+      <div class="col-sm-5 col-md-4">
+        <label class="form-label" for="meal_date">Date</label>
+        <input type="date" class="form-control" id="meal_date" name="meal_date" value="{{ form.meal_date }}" required>
+      </div>
+      <div class="col-sm-7 col-md-8">
+        <fieldset>
+          <legend class="form-label">Meal</legend>
+          <div class="segmented">
+            {% for t in meal_types %}
+            <input type="radio" class="btn-check" name="meal_type" id="type_{{ t }}" value="{{ t }}"
+                   {% if t == form.meal_type %}checked{% endif %} required>
+            <label class="btn" for="type_{{ t }}">{{ t|capitalize }}</label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section" aria-labelledby="foods-heading">
+    <h2 id="foods-heading">Foods</h2>
+    <p class="form-text mt-0 mb-3" id="foods-hint">{{ hint }}</p>
+
+    <div class="food-head" aria-hidden="true">
+      <span>Food</span><span class="text-end">Amount</span><span class="text-end js-only">Calories</span><span></span>
+    </div>
+    <div class="food-rows" id="food-rows">
+      {% for row in form.rows %}
+        {{ food_row(loop.index0, row, problems.get(loop.index0)) }}
+      {% endfor %}
+    </div>
+    <template id="row-template">{{ food_row(0, {"name": "", "grams": ""}) }}</template>
+    <datalist id="food-suggest"></datalist>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" class="btn btn-secondary js-only" id="add-row"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add another food</button>
+      <button type="submit" class="btn btn-secondary no-js-only" name="action" value="more" formnovalidate>Add more rows</button>
+    </div>
+
+    <div class="meal-total js-only" aria-live="polite">
+      <span>This meal, before saving</span>
+      <span class="macros">
+        <span><strong data-total="kcal">0</strong> kcal</span>
+        <span>Protein <strong data-total="protein">0</strong> g</span>
+        <span>Carbs <strong data-total="carbs">0</strong> g</span>
+        <span>Fat <strong data-total="fat">0</strong> g</span>
+      </span>
+    </div>
+  </section>
+
+  <div class="form-actions sticky-actions">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ submit_label }}</button>
+    {% if cancel_url %}<a href="{{ cancel_url }}" class="btn btn-quiet">Cancel</a>{% endif %}
+  </div>
 </form>
+
+<script>
+  // Progressive enhancement for the meal form. Without JavaScript the form
+  // still posts; the "Add more rows" button and server-side checks cover it.
+  (function () {
+    const form = document.getElementById("meal-form");
+    const rows = document.getElementById("food-rows");
+    const list = document.getElementById("food-suggest");
+    const tpl = document.getElementById("row-template");
+    const suggestUrl = {{ url_for('meals.food_suggest')|tojson }};
+    const foods = new Map();   // name -> per-100 g values
+    const fmt = (v, d) => v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d});
+
+    // Meal type from the time of day, only when the user didn't choose one.
+    if (form.dataset.guessType === "true") {
+      const h = new Date().getHours() + new Date().getMinutes() / 60;
+      const t = h < 10.5 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
+      const radio = document.getElementById("type_" + t);
+      if (radio) radio.checked = true;
+    }
+
+    async function lookup(term) {
+      if (term.length < 2) return [];
+      try {
+        const res = await fetch(suggestUrl + "?q=" + encodeURIComponent(term), {headers: {Accept: "application/json"}});
+        if (!res.ok) return [];
+        const items = await res.json();
+        items.forEach((f) => foods.set(f.name, f));
+        return items;
+      } catch (e) { return []; }
+    }
+
+    function renumber() {
+      rows.querySelectorAll("[data-row]").forEach((row, i) => {
+        const n = i + 1;
+        const name = row.querySelector('input[name="food_name"]');
+        const grams = row.querySelector('input[name="grams"]');
+        name.id = "food_name_" + n; grams.id = "grams_" + n;
+        row.querySelector('[data-label-for="name"]').htmlFor = name.id;
+        row.querySelector('[data-label-for="name"]').textContent = "Food " + n;
+        row.querySelector('[data-label-for="grams"]').htmlFor = grams.id;
+        row.querySelector('[data-label-for="grams"]').textContent = "Grams of food " + n;
+        row.querySelector("[data-remove]").setAttribute("aria-label", "Remove food " + n);
+      });
+    }
+
+    function update() {
+      const total = {kcal: 0, protein: 0, carbs: 0, fat: 0};
+      rows.querySelectorAll("[data-row]").forEach((row) => {
+        const name = row.querySelector('input[name="food_name"]').value.trim();
+        const grams = parseFloat(row.querySelector('input[name="grams"]').value);
+        const cell = row.querySelector("[data-kcal]");
+        const f = foods.get(name);
+        if (f && grams > 0) {
+          const k = f.kcal * grams / 100;
+          cell.textContent = fmt(k, 0) + " kcal";
+          total.kcal += k;
+          total.protein += f.protein * grams / 100;
+          total.carbs += f.carbs * grams / 100;
+          total.fat += f.fat * grams / 100;
+        } else {
+          cell.textContent = "";
+        }
+      });
+      form.querySelector('[data-total="kcal"]').textContent = fmt(total.kcal, 0);
+      ["protein", "carbs", "fat"].forEach((k) => { form.querySelector(`[data-total="${k}"]`).textContent = fmt(total[k], 1); });
+    }
+
+    function clearProblem(row) {
+      row.querySelectorAll(".is-invalid").forEach((el) => { el.classList.remove("is-invalid"); el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); });
+      const p = row.querySelector(".row-problem");
+      if (p) p.remove();
+    }
+
+    const timers = new WeakMap();   // one pending lookup per name field
+    rows.addEventListener("input", (e) => {
+      const row = e.target.closest("[data-row]");
+      if (e.target.name === "food_name") {
+        clearTimeout(timers.get(e.target));
+        const term = e.target.value.trim();
+        timers.set(e.target, setTimeout(async () => {
+          const items = await lookup(term);
+          list.replaceChildren(...items.map((f) => { const o = document.createElement("option"); o.value = f.name; return o; }));
+          update();
+        }, 160));
+      }
+      if (row && row.querySelector(".is-invalid")) clearProblem(row);
+      update();
+    });
+
+    rows.addEventListener("click", (e) => {
+      const fill = e.target.closest("[data-fill]");
+      if (fill) {
+        const row = fill.closest("[data-row]");
+        row.querySelector('input[name="food_name"]').value = fill.dataset.fill;
+        clearProblem(row);
+        lookup(fill.dataset.fill).then(update);
+        row.querySelector('input[name="grams"]').focus();
+        return;
+      }
+      const remove = e.target.closest("[data-remove]");
+      if (remove) {
+        const row = remove.closest("[data-row]");
+        const all = rows.querySelectorAll("[data-row]");
+        if (all.length > 1) {
+          const next = row.nextElementSibling || row.previousElementSibling;
+          row.remove();
+          renumber();
+          next.querySelector('input[name="food_name"]').focus();
+        } else {
+          row.querySelectorAll("input").forEach((i) => { i.value = ""; });
+          clearProblem(row);
+        }
+        update();
+      }
+    });
+
+    document.getElementById("add-row").addEventListener("click", () => {
+      const row = tpl.content.firstElementChild.cloneNode(true);
+      rows.appendChild(row);
+      renumber();
+      row.querySelector('input[name="food_name"]').focus();
+    });
+
+    // Values for foods already on the form (edit page, or after an error).
+    rows.querySelectorAll('input[name="food_name"]').forEach((input) => {
+      const name = input.value.trim();
+      if (name) lookup(name).then(update);
+    });
+    update();
+  })();
+</script>
