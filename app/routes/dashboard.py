@@ -41,7 +41,18 @@ def goal_progress(goals, totals):
 @bp.route("/")
 def home():
     food_count = food_service.count_foods()
-    return render_template("dashboard/home.html", food_count=food_count)
+    today = None
+    if g.user:
+        # Logged-in home: today's totals against goals, same data as the diary.
+        data = meal_service.get_day(g.user["user_id"], date.today())
+        goals = user_service.get_goals(g.user["user_id"])
+        today = {
+            "day": date.today().isoformat(),
+            "totals": data["totals"],
+            "meals": data["meals"],
+            "progress": goal_progress(goals, data["totals"]),
+        }
+    return render_template("dashboard/home.html", food_count=food_count, today=today)
 
 
 @bp.route("/day")
@@ -54,10 +65,17 @@ def day_view():
 
     data = meal_service.get_day(g.user["user_id"], day)
     goals = user_service.get_goals(g.user["user_id"])
+    # Food names per meal, so the diary shows what was eaten. A day has a
+    # handful of meals, so one get_meal call each is cheap.
+    foods = {}
+    for meal in data["meals"]:
+        detail = meal_service.get_meal(meal["meal_id"], g.user["user_id"])
+        foods[meal["meal_id"]] = [e["name"] for e in detail["entries"]] if detail else []
     return render_template(
         "dashboard/day.html",
         day=day.isoformat(),
         totals=data["totals"],
         meals=data["meals"],
+        foods=foods,
         progress=goal_progress(goals, data["totals"]),
     )
