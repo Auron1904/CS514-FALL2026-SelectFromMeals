@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Blueprint, g, render_template, request
 
@@ -38,10 +38,34 @@ def goal_progress(goals, totals):
     return progress
 
 
+def meal_entries(meals, user_id):
+    """The foods in each meal (name, grams, calories and macros), keyed by
+    meal_id, so a day's meals can list what was eaten. A day has a handful
+    of meals, so one get_meal call each is cheap."""
+    entries = {}
+    for meal in meals:
+        detail = meal_service.get_meal(meal["meal_id"], user_id)
+        entries[meal["meal_id"]] = detail["entries"] if detail else []
+    return entries
+
+
 @bp.route("/")
 def home():
     food_count = food_service.count_foods()
-    return render_template("dashboard/home.html", food_count=food_count)
+    today = None
+    if g.user:
+        # Logged-in home: today's totals against goals, same data as the diary.
+        data = meal_service.get_day(g.user["user_id"], date.today())
+        goals = user_service.get_goals(g.user["user_id"])
+        today = {
+            "day": date.today().isoformat(),
+            "totals": data["totals"],
+            "meals": data["meals"],
+            "foods": meal_entries(data["meals"], g.user["user_id"]),
+            "progress": goal_progress(goals, data["totals"]),
+            "goals": goals or {},
+        }
+    return render_template("dashboard/home.html", food_count=food_count, today=today)
 
 
 @bp.route("/day")
@@ -54,10 +78,17 @@ def day_view():
 
     data = meal_service.get_day(g.user["user_id"], day)
     goals = user_service.get_goals(g.user["user_id"])
+    foods = meal_entries(data["meals"], g.user["user_id"])
     return render_template(
         "dashboard/day.html",
         day=day.isoformat(),
+        day_date=day,
+        today=date.today(),
+        prev_day=(day - timedelta(days=1)).isoformat(),
+        next_day=(day + timedelta(days=1)).isoformat(),
         totals=data["totals"],
         meals=data["meals"],
+        foods=foods,
         progress=goal_progress(goals, data["totals"]),
+        goals=goals or {},
     )

@@ -1,91 +1,114 @@
 {% extends "base.html" %}
+{% from "partials/nutrition_summary.html" import summary %}
 
-{% block title %}Meal #{{ meal.meal_id }}{% endblock %}
+{% set d = meal.meal_date %}
+{% set short_date = d.strftime("%a, %b ") ~ d.day %}
+{% set n_foods = meal.entries|length %}
+
+{% block title %}{{ meal.meal_type|capitalize }}, {{ d.strftime("%b ") ~ d.day }}{% endblock %}
 
 {% block band %}
-<nav aria-label="Breadcrumb" class="mb-2">
-  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}" class="small text-decoration-none">
-    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ meal.meal_date }}
-  </a>
-</nav>
+<a class="back-link" href="{{ url_for('dashboard.day_view', date=d.isoformat()) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Diary for {{ short_date }}</a>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-  <div class="meal-badge">
-    <img class="meal-img meal-img-lg" src="{{ url_for('static', filename='img/meal-' ~ meal.meal_type ~ '.svg') }}" alt="">
+<div class="head-row mb-4">
+  <div class="meal-cell">
+    <img class="meal-img meal-img-lg" src="{{ url_for('static', filename='img/meal-' ~ meal.meal_type ~ '.svg') }}" alt="" width="56" height="56">
     <div>
-      <h1 class="page-title mb-0">{{ meal.meal_type|capitalize }}</h1>
-      <div class="text-muted small">{{ meal.meal_date }} · {{ meal.entries|length }} food{{ "s" if meal.entries|length != 1 }}</div>
+      <h1>{{ meal.meal_type|capitalize }}</h1>
+      <p class="meta mb-0">{{ d.strftime("%A, %B ") ~ d.day }} · {{ n_foods }} food{{ "s" if n_foods != 1 }}</p>
     </div>
   </div>
-  <div class="d-flex flex-wrap gap-2 actions-stack">
-    <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</a>
-    <form method="post" action="{{ url_for('meals.delete_meal', meal_id=meal.meal_id) }}"
-          onsubmit="return confirm('Delete this meal and all its foods?');">
-      <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Delete</button>
+  <div class="head-actions">
+    <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}" class="btn btn-secondary"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
+    <form method="post" action="{{ url_for('meals.delete_meal', meal_id=meal.meal_id) }}" id="delete-form">
+      <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i>Delete</button>
     </form>
   </div>
 </div>
 
-<div class="row g-3">
-  {% for label, cls, icon, value, unit, fmt in [
-       ("Calories", "macro-cal", "fire", meal.totals.calories, "kcal", "{:,.0f}"),
-       ("Protein", "macro-protein", "egg", meal.totals.protein_g, "g", "{:,.1f}"),
-       ("Carbs", "macro-carbs", "basket", meal.totals.carbs_g, "g", "{:,.1f}"),
-       ("Fat", "macro-fat", "droplet", meal.totals.fat_g, "g", "{:,.1f}"),
-     ] %}
-  <div class="col-6 col-lg-3">
-    <div class="card stat-card {{ cls }}"><div class="card-body">
-      <span class="stat-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
-      <div class="stat-value">{{ fmt.format(value) }}<span class="stat-unit">{{ unit }}</span></div>
-      <div class="stat-label">{{ label }}</div>
-    </div></div>
-  </div>
-  {% endfor %}
-</div>
+{{ summary(meal.totals, heading="Totals for this meal") }}
 {% endblock %}
 
 {% block content %}
-<div class="card table-card mb-4">
-  <div class="card-header">Foods in this meal</div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle">
+<div class="panel">
+  <div class="panel-head">
+    <h2>Foods in this meal</h2>
+    <span class="aside">Values for the amount eaten</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table align-middle stack-table">
+      <caption class="visually-hidden">Foods in this {{ meal.meal_type }} with their amounts and nutrition</caption>
       <thead>
         <tr>
           <th scope="col">Food</th>
-          <th scope="col" class="text-end">Grams</th>
-          <th scope="col" class="text-end"><span class="macro-dot macro-cal" aria-hidden="true"></span>kcal</th>
-          <th scope="col" class="text-end"><span class="macro-dot macro-protein" aria-hidden="true"></span>Protein (g)</th>
-          <th scope="col" class="text-end"><span class="macro-dot macro-carbs" aria-hidden="true"></span>Carbs (g)</th>
-          <th scope="col" class="text-end"><span class="macro-dot macro-fat" aria-hidden="true"></span>Fat (g)</th>
+          <th scope="col" class="num">Amount</th>
+          <th scope="col" class="num">Calories</th>
+          <th scope="col" class="num"><span class="swatch macro-protein" aria-hidden="true"></span>Protein</th>
+          <th scope="col" class="num"><span class="swatch macro-carbs" aria-hidden="true"></span>Carbs</th>
+          <th scope="col" class="num"><span class="swatch macro-fat" aria-hidden="true"></span>Fat</th>
         </tr>
       </thead>
       <tbody>
         {% for e in meal.entries %}
+        {% set grams = "%.2f"|format(e.quantity_g) %}
         <tr>
-          <td>{{ e.name }}</td>
-          <td class="text-end">{{ "%.0f"|format(e.quantity_g) }}</td>
-          <td class="text-end fw-semibold">{{ "{:,.0f}".format(e.calories) }}</td>
-          <td class="text-end">{{ "%.1f"|format(e.protein_g) }}</td>
-          <td class="text-end">{{ "%.1f"|format(e.carbs_g) }}</td>
-          <td class="text-end">{{ "%.1f"|format(e.fat_g) }}</td>
+          <td class="cell-main food-name">{{ e.name }}<span class="d-sm-none text-muted"> · {{ grams.rstrip("0").rstrip(".") }}&nbsp;g</span></td>
+          <td class="num cell-skip">{{ grams.rstrip("0").rstrip(".") }}<span class="unit">g</span></td>
+          <td class="num" data-label="Calories"><strong>{{ "{:,.0f}".format(e.calories) }}</strong><span class="unit">kcal</span></td>
+          <td class="num" data-label="Protein">{{ "%.1f"|format(e.protein_g) }}<span class="unit">g</span></td>
+          <td class="num" data-label="Carbs">{{ "%.1f"|format(e.carbs_g) }}<span class="unit">g</span></td>
+          <td class="num" data-label="Fat">{{ "%.1f"|format(e.fat_g) }}<span class="unit">g</span></td>
         </tr>
         {% endfor %}
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="2">Total</td>
-          <td class="text-end">{{ "{:,.0f}".format(meal.totals.calories) }}</td>
-          <td class="text-end">{{ "%.1f"|format(meal.totals.protein_g) }}</td>
-          <td class="text-end">{{ "%.1f"|format(meal.totals.carbs_g) }}</td>
-          <td class="text-end">{{ "%.1f"|format(meal.totals.fat_g) }}</td>
+          <th scope="row" class="cell-main">Meal total</th>
+          <td class="cell-skip"></td>
+          <td class="num" data-label="Calories">{{ "{:,.0f}".format(meal.totals.calories) }}<span class="unit">kcal</span></td>
+          <td class="num" data-label="Protein">{{ "%.1f"|format(meal.totals.protein_g) }}<span class="unit">g</span></td>
+          <td class="num" data-label="Carbs">{{ "%.1f"|format(meal.totals.carbs_g) }}<span class="unit">g</span></td>
+          <td class="num" data-label="Fat">{{ "%.1f"|format(meal.totals.fat_g) }}<span class="unit">g</span></td>
         </tr>
       </tfoot>
     </table>
   </div>
 </div>
 
-<div class="d-flex flex-wrap gap-2 actions-stack">
-  <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Log another meal</a>
-  <a href="{{ url_for('dashboard.day_view', date=meal.meal_date) }}" class="btn btn-outline-secondary">See this whole day</a>
+<div class="d-flex flex-wrap gap-2 mt-4">
+  <a href="{{ url_for('meals.new_meal', date=d.isoformat()) }}" class="btn btn-secondary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Log another meal for {{ short_date }}</a>
 </div>
+
+{# Confirmation for delete. Without JavaScript the form above posts directly. #}
+<div class="modal fade" id="delete-modal" tabindex="-1" aria-labelledby="delete-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-4" id="delete-title">Delete this {{ meal.meal_type }}?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">{{ meal.meal_type|capitalize }} on {{ short_date }}, {{ n_foods }} food{{ "s" if n_foods != 1 }}, {{ "{:,.0f}".format(meal.totals.calories) }}&nbsp;kcal. This can't be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-quiet" data-bs-dismiss="modal">Keep it</button>
+        <button type="button" class="btn btn-danger" id="delete-confirm">Delete {{ meal.meal_type }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const form = document.getElementById("delete-form");
+    const el = document.getElementById("delete-modal");
+    if (!window.bootstrap || !form || !el) return;   // no Bootstrap JS: plain POST
+    const modal = new bootstrap.Modal(el);
+    let confirmed = false;
+    form.addEventListener("submit", (e) => { if (!confirmed) { e.preventDefault(); modal.show(); } });
+    document.getElementById("delete-confirm").addEventListener("click", () => { confirmed = true; form.submit(); });
+  })();
+</script>
 {% endblock %}

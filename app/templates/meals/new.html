@@ -3,23 +3,24 @@
 {% block title %}Log a meal{% endblock %}
 
 {% block band %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-lg-9 col-xl-8">
-    <h1 class="page-title">Log a meal</h1>
-    <p class="page-subtitle">Pick the day and meal, then add each food with its weight in grams.</p>
+    <a class="back-link" href="{{ url_for('dashboard.day_view', date=form.meal_date) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Diary</a>
+    <h1>Log a meal</h1>
+    <p class="lede">Pick the day and meal, then add each food with its weight in grams.</p>
   </div>
 </div>
 {% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-lg-9 col-xl-8">
-
     {% include "partials/form_error.html" %}
 
-    {% set hint = "Start typing a food name and pick it from the list. Leave unused rows blank." %}
+    {% set hint = "Type part of a food's name and pick it from the list. Names follow the reference table, for example “Broccoli, ckd” for cooked broccoli." %}
     {% set submit_label = "Save meal" %}
-    {% set cancel_url = url_for('dashboard.day_view') %}
+    {% set cancel_url = url_for('dashboard.day_view', date=form.meal_date) %}
+    {% set guess_type = request.method == "GET" and not request.args.get("type") %}
     {% include "meals/_meal_form.html" %}
   </div>
 </div>

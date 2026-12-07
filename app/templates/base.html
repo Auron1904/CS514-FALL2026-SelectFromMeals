@@ -1,9 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
   <title>{% block title %}SELECT * FROM Meals{% endblock %}{% if self.title() != "SELECT * FROM Meals" %} · SELECT * FROM Meals{% endif %}</title>
+  <meta name="description" content="Log meals food by food in grams and see calories, protein, carbs and fat for every meal and every day.">
+  <meta name="theme-color" content="#1c2129">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/ibm-plex-sans-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
@@ -12,102 +17,138 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   {% set endpoint = request.endpoint or "" %}
-  {% macro nav_link(target, icon, label, also=()) -%}
+  {% macro brand() -%}
+    <a class="brand" href="{{ url_for('dashboard.home') }}">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16"/></svg>
+      </span>
+      <span class="brand-name">SELECT <span class="star" aria-hidden="true">*</span><span class="visually-hidden">star</span> FROM Meals</span>
+    </a>
+  {%- endmacro %}
+  {% macro side_link(target, label, icon, also=()) -%}
     {% set active = endpoint == target or endpoint in also %}
-    <li class="nav-item">
-      <a class="nav-link{% if active %} active{% endif %}" href="{{ url_for(target) }}"
-         {% if active %}aria-current="page"{% endif %}>
-        <i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}
-      </a>
-    </li>
+    <li><a href="{{ url_for(target) }}"{% if active %} aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}</a></li>
   {%- endmacro %}
 
-  <nav class="navbar navbar-expand-lg navbar-dark sfm-nav" aria-label="Main">
-    <div class="container">
-      <a class="navbar-brand" href="{{ url_for('dashboard.home') }}">
-        <span class="brand-mark" aria-hidden="true"><i class="bi bi-egg-fried"></i></span>
-        SELECT * FROM Meals
-      </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-
-      <div class="collapse navbar-collapse" id="mainNav">
-        <ul class="navbar-nav me-auto gap-lg-1">
-          {% if g.user %}
-            {{ nav_link('dashboard.day_view', 'journal-text', 'Diary', also=('meals.meal_detail',)) }}
-            {{ nav_link('meals.new_meal', 'plus-circle', 'Log meal', also=('meals.edit_meal',)) }}
-            {{ nav_link('meals.food_search', 'search', 'Foods') }}
-            {{ nav_link('insights.insights', 'bar-chart-line', 'Insights') }}
-            {{ nav_link('settings.goals', 'bullseye', 'Goals') }}
-          {% endif %}
-        </ul>
-
-        {% if g.user %}
-        <div class="dropdown">
-          <button class="btn btn-link nav-link dropdown-toggle user-chip text-white text-decoration-none px-0"
-                  type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <span class="avatar" aria-hidden="true">{{ g.user.username[:1] }}</span>
-            <span><span class="visually-hidden">Signed in as </span>{{ g.user.username }}</span>
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-            <li><span class="dropdown-item-text small text-muted">Signed in as <strong>{{ g.user.username }}</strong></span></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="{{ url_for('settings.goals') }}"><i class="bi bi-bullseye me-2" aria-hidden="true"></i>Daily goals</a></li>
-            <li>
-              <form method="post" action="{{ url_for('auth.logout') }}">
-                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Log out</button>
-              </form>
-            </li>
-          </ul>
-        </div>
-        {% else %}
-        <ul class="navbar-nav gap-lg-1">
-          {{ nav_link('auth.login', 'box-arrow-in-right', 'Log in') }}
-          {{ nav_link('auth.register', 'person-plus', 'Register') }}
-        </ul>
-        {% endif %}
-      </div>
-    </div>
-  </nav>
-
-  {# Pages can fill the dark band under the navbar with their title,
-     actions and stat cards. Pages that leave it empty get no band. #}
+  {# Pages put their title, actions and summary in {% block band %}. #}
   {% set band = self.band() %}
-  {% if band|trim %}
-  <section class="page-band">
-    <div class="container position-relative">{{ band }}</div>
-  </section>
-  {% endif %}
 
-  <main class="container" id="main" tabindex="-1">
+  {% macro flashes() %}
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
-    <div class="mb-3">
+    <div class="flash-stack">
       {% for category, message in messages %}
       {% set cat = category if category in ("success", "danger", "info", "warning") else ("danger" if category == "error" else "info") %}
-      {% set icon = {"success": "check-circle-fill", "danger": "exclamation-octagon-fill",
-                     "warning": "exclamation-triangle-fill", "info": "info-circle-fill"}[cat] %}
+      {% set icon = {"success": "check-circle", "danger": "exclamation-circle",
+                     "warning": "exclamation-triangle", "info": "info-circle"}[cat] %}
       <div class="alert alert-{{ cat }} alert-dismissible fade show" role="{{ 'alert' if cat == 'danger' else 'status' }}">
         <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
-        <div>{{ message }}</div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+        <p>{{ message }}</p>
+        <button type="button" class="btn-close js-only" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
       </div>
       {% endfor %}
     </div>
     {% endif %}
     {% endwith %}
+  {% endmacro %}
 
-    {% block content %}{% endblock %}
-    {% if false %}{% block band %}{% endblock %}{% endif %}
+  {% if g.user %}
+  <div class="shell">
+    <aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Menu">
+      <div class="offcanvas-header">
+        {{ brand() }}
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
+      </div>
+      <div class="side-inner">
+        <div class="side-brand">{{ brand() }}</div>
+        <nav aria-label="Main">
+          <ul class="side-nav">
+            {{ side_link('dashboard.home', 'Dashboard', 'grid-1x2') }}
+            {{ side_link('dashboard.day_view', 'Diary', 'journal-text', also=('meals.meal_detail', 'meals.edit_meal')) }}
+            {{ side_link('meals.food_search', 'Foods', 'search') }}
+            {{ side_link('insights.insights', 'Trends', 'bar-chart-line') }}
+            {{ side_link('settings.goals', 'Goals', 'bullseye') }}
+          </ul>
+        </nav>
+        <div class="side-log">
+          <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary"
+             {% if endpoint == 'meals.new_meal' %}aria-current="page"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i>Log a meal</a>
+        </div>
+        <div class="side-foot">
+          <p>Nutrition values are per 100&nbsp;g, from a USDA-style reference table.</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="shell-main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+        {{ brand() }}
+        <div class="top-right">
+          <a href="{{ url_for('meals.new_meal') }}" class="btn btn-primary btn-sm top-log"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="visually-hidden">Log a meal</span></a>
+          <details class="user-menu">
+            <summary>
+              <span class="avatar" aria-hidden="true">{{ g.user.username[:1] }}</span>
+              <span class="user-name"><span class="visually-hidden">Account menu for </span>{{ g.user.username }}</span>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="menu">
+              <p class="menu-note">Signed in as <strong>{{ g.user.username }}</strong></p>
+              <a href="{{ url_for('settings.goals') }}"><i class="bi bi-bullseye" aria-hidden="true"></i>Daily goals</a>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main class="content" id="main" tabindex="-1">
+        {{ flashes() }}
+        {% if band|trim %}<header class="page-head">{{ band }}</header>{% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% else %}
+  <nav class="site-nav" aria-label="Main">
+    <div class="container">
+      {{ brand() }}
+      <div class="nav-actions">
+        <a href="{{ url_for('auth.login') }}" class="btn btn-quiet"{% if endpoint == 'auth.login' %} aria-current="page"{% endif %}>Log in</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary"{% if endpoint == 'auth.register' %} aria-current="page"{% endif %}>Create account</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container public-main" id="main" tabindex="-1">
+    {{ flashes() }}
+    {% if band|trim %}<header class="page-head pt-5">{{ band }}</header>{% endif %}
+    {{ self.content() }}
   </main>
 
   <footer class="site-footer">
-    <div class="container text-center">SELECT * FROM Meals · CS 514 · Nutrition data per 100 g</div>
+    <div class="container">
+      <span>SELECT <span aria-hidden="true">*</span><span class="visually-hidden">star</span> FROM Meals</span>
+      <span>Nutrition values per 100&nbsp;g, from a USDA-style reference table</span>
+    </div>
   </footer>
+  {% endif %}
+  {% if false %}{% block band %}{% endblock %}{% endif %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Close the account menu when clicking elsewhere or pressing Escape.
+    document.addEventListener("click", (e) => {
+      document.querySelectorAll("details.user-menu[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      document.querySelectorAll("details.user-menu[open]").forEach((d) => { d.open = false; d.querySelector("summary").focus(); });
+    });
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

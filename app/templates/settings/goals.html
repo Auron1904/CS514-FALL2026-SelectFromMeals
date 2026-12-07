@@ -3,68 +3,67 @@
 {% block title %}Daily goals{% endblock %}
 
 {% block band %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-md-10 col-lg-7">
-    <h1 class="page-title">Daily goals</h1>
-    <p class="page-subtitle">Your diary shows progress against these targets.
-       Leave a macro goal blank if you don't want to track it.</p>
+    <h1>Daily goals</h1>
+    <p class="lede">The diary measures each day against these. Set a calorie goal; the macros are optional.</p>
   </div>
 </div>
 {% endblock %}
 
 {% block content %}
 {% set macro_class = {"Protein": "macro-protein", "Carbs": "macro-carbs", "Fat": "macro-fat"} %}
-<div class="row justify-content-center">
+<div class="row">
   <div class="col-md-10 col-lg-7">
-
     {% include "partials/form_error.html" %}
 
-    <form method="post">
-      <div class="card mb-3">
-        <div class="card-header"><span class="macro-dot macro-cal" aria-hidden="true"></span>Energy</div>
-        <div class="card-body">
-          <label class="form-label" for="calorie_goal">Calories <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
-          <div class="input-group" style="max-width: 16rem;">
-            <input type="number" class="form-control" id="calorie_goal" name="calorie_goal"
-                   value="{{ form.calorie_goal }}" min="1" max="20000" step="1"
-                   required autofocus>
-            <span class="input-group-text">kcal</span>
-          </div>
+    <form method="post" class="panel panel-pad">
+      <section class="form-section">
+        <label class="form-label" for="calorie_goal">Calories <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
+        <div class="unit-field goal-field">
+          <input type="number" class="form-control form-control-lg" id="calorie_goal" name="calorie_goal"
+                 value="{{ form.calorie_goal }}" min="1" max="20000" step="1" required
+                 aria-describedby="calorie_help">
+          <span class="unit-suffix" aria-hidden="true">kcal</span>
         </div>
-      </div>
+        <p class="form-text mb-0" id="calorie_help">Per day. You can change it any time; past days are measured against your current goals.</p>
+      </section>
 
-      <div class="card mb-3">
-        <div class="card-header">Macronutrients <span class="text-muted small fw-normal">(optional)</span></div>
-        <div class="card-body">
+      <section class="form-section">
+        <fieldset>
+          <legend class="form-label">Macros <span class="text-muted fw-normal">(optional, leave blank to skip)</span></legend>
           <div class="row g-3">
             {% for field, label in macro_fields %}
             <div class="col-sm-4">
-              <label class="form-label" for="{{ field }}"><span class="macro-dot {{ macro_class.get(label, '') }}" aria-hidden="true"></span>{{ label }}</label>
-              <div class="input-group">
+              <label class="form-label fw-normal d-flex align-items-center gap-2" for="{{ field }}"><span class="swatch {{ macro_class.get(label, '') }}" aria-hidden="true"></span>{{ label }}</label>
+              <div class="unit-field">
                 <input type="number" class="form-control" id="{{ field }}" name="{{ field }}"
                        value="{{ form[field] }}" min="0.1" max="2000" step="0.1">
-                <span class="input-group-text">g</span>
+                <span class="unit-suffix" aria-hidden="true">g</span>
               </div>
             </div>
             {% endfor %}
           </div>
-        </div>
-      </div>
+        </fieldset>
+      </section>
 
-      <div class="d-flex flex-wrap gap-2 actions-stack">
-        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save goals</button>
-        <a href="{{ url_for('dashboard.day_view') }}" class="btn btn-outline-secondary">Cancel</a>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i>Save goals</button>
+        <a href="{{ url_for('dashboard.day_view') }}" class="btn btn-quiet">Cancel</a>
       </div>
     </form>
 
     {% if has_goals %}
-    <hr class="my-4">
-    {# A separate form, so clearing doesn't trip the required calorie field. #}
-    <form method="post" class="d-flex flex-wrap align-items-center gap-3">
-      <input type="hidden" name="action" value="clear">
-      <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Clear all goals</button>
-      <span class="small text-muted">Removes every target. Your logged meals stay.</span>
-    </form>
+    {# A separate form, so clearing doesn't trip the required calorie field.
+       The <details> asks for a second click, with or without JavaScript. #}
+    <details class="danger-zone">
+      <summary>Clear all goals</summary>
+      <p>This removes every target. Your logged meals stay as they are.</p>
+      <form method="post">
+        <input type="hidden" name="action" value="clear">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Yes, clear my goals</button>
+      </form>
+    </details>
     {% endif %}
   </div>
 </div>

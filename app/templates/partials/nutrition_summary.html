@@ -1,0 +1,153 @@
+{# Nutrition summary: calories as the headline, then protein, carbs and fat.
+
+   summary(totals, progress=[], goal_label="goal", heading=None)
+     totals    dict with calories, protein_g, carbs_g, fat_g (None = nothing logged)
+     progress  the goal_progress list from the route (may be empty)
+     heading   visually hidden heading for the region
+
+   Under a goal the meter fills to the share of the goal reached. Over a goal
+   the scale stretches to the total, the meter fills, and a tick marks the goal.
+   The text says how much is left or how far above; no alarm colors. #}
+{% macro summary(totals, progress=[], heading="Totals", goal_note=None) %}
+{% set t = totals or {"calories": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0} %}
+{% set goal_for = {} %}
+{% for bar in progress %}{% set _ = goal_for.update({bar.label: bar}) %}{% endfor %}
+<section class="summary" aria-label="{{ heading }}">
+  {% for label, cls, value, unit, fmt in [
+       ("Calories", "macro-cal", t.calories, "kcal", "{:,.0f}"),
+       ("Protein", "macro-protein", t.protein_g, "g", "{:,.1f}"),
+       ("Carbs", "macro-carbs", t.carbs_g, "g", "{:,.1f}"),
+       ("Fat", "macro-fat", t.fat_g, "g", "{:,.1f}"),
+     ] %}
+  {% set v = (value or 0)|float %}
+  {% set bar = goal_for.get(label) %}
+  <div class="nutrient {{ cls }}{% if loop.first %} is-cal{% endif %}">
+    <p class="n-label">{% if not loop.first %}<span class="swatch" aria-hidden="true"></span>{% endif %}{{ label }}</p>
+    <div class="n-value">{{ fmt.format(v) }}<span class="unit">{{ unit }}</span></div>
+    {% if bar %}
+      {% set goal = bar.goal|float %}
+      {% set over = v > goal %}
+      <p class="n-goal">of {{ fmt.format(goal) }}&nbsp;{{ unit }} goal</p>
+      <div class="meter" role="img"
+           aria-label="{{ label }}: {{ fmt.format(v) }} of {{ fmt.format(goal) }} {{ unit }} goal, {{ '%.0f'|format(bar.pct) }} percent">
+        {% if over %}
+          <div class="meter-fill" style="width: 100%"></div>
+          <div class="meter-goal" style="left: calc({{ '%.2f'|format(goal / v * 100) }}% - 1px)"></div>
+        {% else %}
+          <div class="meter-fill" style="width: {{ '%.2f'|format(bar.pct) }}%"></div>
+        {% endif %}
+      </div>
+      <p class="n-status">
+        {% if over %}{{ fmt.format(v - goal) }}&nbsp;{{ unit }} above<span class="d-none d-sm-inline"> goal</span>{% else %}{{ fmt.format(goal - v) }}&nbsp;{{ unit }} left{% endif %}
+      </p>
+    {% elif loop.first and goal_note %}
+      <p class="n-goal">{{ goal_note }}</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endmacro %}
+
+{# Energy summary for a day: three rings (consumed, goal, remaining) beside
+   a target bar for calories, protein, carbs and fat.
+
+   energy(totals, progress=[], heading_id="energy")
+     totals    dict with calories, protein_g, carbs_g, fat_g (None = nothing logged)
+     progress  the goal_progress list from the route (may be empty)
+
+   Over a goal the bar fills and a tick marks the goal; the text says how
+   far above. No alarm colors. #}
+{% macro ring(value, pct, cls, label, note=None, unit="kcal", track="") %}
+{% set circ = 326.73 %}
+{% set p = [[pct, 0]|max, 1]|min %}
+<li class="ring">
+  <div class="ring-wrap">
+    <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <circle class="track {{ track }}" cx="60" cy="60" r="52"/>
+      {% if p > 0 %}<circle class="arc {{ cls }}" cx="60" cy="60" r="52" stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ '%.2f'|format(circ * (1 - p)) }}"/>{% endif %}
+    </svg>
+    <div class="ring-center"><strong>{{ value }}</strong>{% if unit %}<span>{{ unit }}</span>{% endif %}</div>
+  </div>
+  <span class="ring-label">{{ label }}</span>
+  {% if note %}<span class="ring-note">{{ note }}</span>{% endif %}
+</li>
+{% endmacro %}
+
+{% macro energy(totals, progress=[], heading_id="energy") %}
+{% set t = totals or {"calories": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0} %}
+{% set goal_for = {} %}
+{% for bar in progress %}{% set _ = goal_for.update({bar.label: bar}) %}{% endfor %}
+{% set cal = (t.calories or 0)|float %}
+{% set cal_goal = goal_for.get("Calories") %}
+<div class="panel energy">
+  <section aria-labelledby="{{ heading_id }}-rings">
+    <div class="card-title-row">
+      <h2 id="{{ heading_id }}-rings">Energy summary</h2>
+      {% if not cal_goal %}<a class="card-link" href="{{ url_for('settings.goals') }}">Set goal<i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+    </div>
+    <ul class="rings">
+      {% if cal_goal %}
+        {% set goal = cal_goal.goal|float %}
+        {{ ring("{:,.0f}".format(cal), cal / goal, "c-consumed", "Consumed", track="c-consumed") }}
+        {{ ring("{:,.0f}".format(goal), 1, "c-goal", "Daily goal") }}
+        {% if cal <= goal %}
+          {{ ring("{:,.0f}".format(goal - cal), (goal - cal) / goal, "c-remaining", "Remaining", track="c-remaining") }}
+        {% else %}
+          {{ ring("{:,.0f}".format(cal - goal), 0, "c-remaining", "Above goal") }}
+        {% endif %}
+      {% else %}
+        {{ ring("{:,.0f}".format(cal), 1 if cal > 0 else 0, "c-consumed", "Consumed", track="c-consumed") }}
+        {{ ring("–", 0, "c-goal", "Daily goal", note="Not set", unit="") }}
+        {{ ring("–", 0, "c-remaining", "Remaining", unit="") }}
+      {% endif %}
+    </ul>
+  </section>
+
+  <section aria-labelledby="{{ heading_id }}-targets">
+    <div class="card-title-row">
+      <h2 id="{{ heading_id }}-targets">Targets</h2>
+      <a class="card-link" href="{{ url_for('settings.goals') }}">Edit<i class="bi bi-pencil" aria-hidden="true"></i></a>
+    </div>
+    <ul class="targets">
+      {% for label, cls, value, unit, fmt in [
+           ("Calories", "macro-cal", t.calories, "kcal", "{:,.0f}"),
+           ("Protein", "macro-protein", t.protein_g, "g", "{:,.1f}"),
+           ("Carbs", "macro-carbs", t.carbs_g, "g", "{:,.1f}"),
+           ("Fat", "macro-fat", t.fat_g, "g", "{:,.1f}"),
+         ] %}
+      {% set v = (value or 0)|float %}
+      {% set bar = goal_for.get(label) %}
+      <li class="target {{ cls }}">
+        <div class="t-row">
+          <span class="t-name">{{ label }}</span>
+          {% if bar %}
+            {% set goal = bar.goal|float %}
+            <span class="t-of">{{ fmt.format(v) }} / {{ fmt.format(goal) }}&nbsp;{{ unit }}</span>
+            {% if v > goal %}
+              <span class="t-left is-over">{{ fmt.format(v - goal) }}&nbsp;{{ unit }} above</span>
+            {% else %}
+              <span class="t-left">{{ fmt.format(goal - v) }}&nbsp;{{ unit }} left</span>
+            {% endif %}
+          {% else %}
+            <span class="t-of">{{ fmt.format(v) }}&nbsp;{{ unit }}</span>
+            <span class="t-left is-none">No goal</span>
+          {% endif %}
+        </div>
+        {% if bar %}
+        <div class="bar" role="img" aria-label="{{ label }}: {{ fmt.format(v) }} of {{ fmt.format(bar.goal|float) }} {{ unit }} goal, {{ '%.0f'|format(bar.pct) }} percent">
+          {% if v > bar.goal|float %}
+            <div class="bar-fill" style="width: 100%"></div>
+            <div class="bar-goal" style="left: calc({{ '%.2f'|format(bar.goal|float / v * 100) }}% - 1px)"></div>
+          {% elif v > 0 %}
+            <div class="bar-fill" style="width: {{ '%.2f'|format(bar.pct) }}%"></div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="bar" aria-hidden="true"></div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endmacro %}

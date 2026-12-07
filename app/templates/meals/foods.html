@@ -1,50 +1,53 @@
 {% extends "base.html" %}
 
-{% block title %}Search foods{% endblock %}
+{% block title %}{% if term %}“{{ term }}” in foods{% else %}Foods{% endif %}{% endblock %}
 
 {% block band %}
-<h1 class="page-title">Search foods</h1>
-<p class="page-subtitle">Look up any food in the database. Values are per 100 g.</p>
+<h1>Foods</h1>
+<p class="lede">Look up any food in the reference table. Values are per 100&nbsp;g.</p>
 
-<form method="get" action="{{ url_for('meals.food_search') }}" class="mb-0" role="search">
+<form method="get" action="{{ url_for('meals.food_search') }}" class="food-search mt-4" role="search">
   <label class="visually-hidden" for="q">Food name</label>
-  <div class="input-group" style="max-width: 36rem;">
-    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-    <input type="search" id="q" name="q" value="{{ term }}" class="form-control"
-           placeholder="Try chicken, rice, banana..." autofocus>
-    <button type="submit" class="btn btn-primary">Search</button>
+  <div class="d-flex gap-2">
+    <input type="search" id="q" name="q" value="{{ term }}" class="form-control form-control-lg"
+           placeholder="Try oats, salmon, banana" {% if not term %}autofocus{% endif %}>
+    <button type="submit" class="btn btn-primary btn-lg">Search</button>
   </div>
 </form>
 {% endblock %}
 
 {% block content %}
-
 {% if term %}
   {% if foods %}
-    <div class="card table-card">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Results for "{{ term }}"</span>
-        <span class="small text-muted fw-normal">{{ foods|length }} result{{ "s" if foods|length != 1 }} · per 100 g</span>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Results for “{{ term }}”</h2>
+        <span class="aside">{% if foods|length >= 50 %}First 50 matches, try a longer word{% else %}{{ foods|length }} match{{ "es" if foods|length != 1 }}{% endif %} · per 100&nbsp;g</span>
       </div>
-      <div class="table-responsive">
-        <table class="table table-striped table-hover align-middle">
+      <div class="table-wrap">
+        <table class="table table-hover align-middle stack-table has-action">
+          <caption class="visually-hidden">Foods matching “{{ term }}”, nutrition per 100 grams</caption>
           <thead>
             <tr>
               <th scope="col">Food</th>
-              <th scope="col" class="text-end"><span class="macro-dot macro-cal" aria-hidden="true"></span>kcal</th>
-              <th scope="col" class="text-end"><span class="macro-dot macro-protein" aria-hidden="true"></span>Protein (g)</th>
-              <th scope="col" class="text-end"><span class="macro-dot macro-carbs" aria-hidden="true"></span>Carbs (g)</th>
-              <th scope="col" class="text-end"><span class="macro-dot macro-fat" aria-hidden="true"></span>Fat (g)</th>
+              <th scope="col" class="num">Calories</th>
+              <th scope="col" class="num"><span class="swatch macro-protein" aria-hidden="true"></span>Protein</th>
+              <th scope="col" class="num"><span class="swatch macro-carbs" aria-hidden="true"></span>Carbs</th>
+              <th scope="col" class="num"><span class="swatch macro-fat" aria-hidden="true"></span>Fat</th>
+              <th scope="col"><span class="visually-hidden">Action</span></th>
             </tr>
           </thead>
           <tbody>
             {% for food in foods %}
             <tr>
-              <td>{{ food.name }}</td>
-              <td class="text-end fw-semibold">{{ "%.0f"|format(food.calories_per_100g) }}</td>
-              <td class="text-end">{{ "%.1f"|format(food.protein_g) }}</td>
-              <td class="text-end">{{ "%.1f"|format(food.carbs_g) }}</td>
-              <td class="text-end">{{ "%.1f"|format(food.fat_g) }}</td>
+              <td class="cell-main food-name">{{ food.name }}</td>
+              <td class="num" data-label="Calories"><strong>{{ "%.0f"|format(food.calories_per_100g) }}</strong><span class="unit">kcal</span></td>
+              <td class="num" data-label="Protein">{{ "%.1f"|format(food.protein_g) }}<span class="unit">g</span></td>
+              <td class="num" data-label="Carbs">{{ "%.1f"|format(food.carbs_g) }}<span class="unit">g</span></td>
+              <td class="num" data-label="Fat">{{ "%.1f"|format(food.fat_g) }}<span class="unit">g</span></td>
+              <td class="text-end cell-action">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('meals.new_meal', food=food.name) }}">Log<span class="visually-hidden"> {{ food.name }}</span></a>
+              </td>
             </tr>
             {% endfor %}
           </tbody>
@@ -52,17 +55,18 @@
       </div>
     </div>
   {% else %}
-    <div class="card"><div class="empty-state">
-      <img class="empty-art" src="{{ url_for('static', filename='img/search-empty.svg') }}" alt="">
-      <h2>No foods found for "{{ term }}"</h2>
-      <p>Check the spelling, or try a shorter or more general word.</p>
+    <div class="panel"><div class="empty-state">
+      <img src="{{ url_for('static', filename='img/search-empty.svg') }}" alt="" width="128" height="96">
+      <h2>No foods match “{{ term }}”</h2>
+      <div class="query">SELECT * FROM foods WHERE name LIKE '%{{ term }}%' → 0 rows</div>
+      <p>Check the spelling, or try a shorter word. The table abbreviates, so “ckd” means cooked and “wo/salt” without salt.</p>
     </div></div>
   {% endif %}
 {% else %}
-  <div class="card"><div class="empty-state">
-    <img class="empty-art" src="{{ url_for('static', filename='img/search-empty.svg') }}" alt="">
+  <div class="panel"><div class="empty-state">
+    <img src="{{ url_for('static', filename='img/search-empty.svg') }}" alt="" width="128" height="96">
     <h2>Find a food</h2>
-    <p>Search by name to see its calories, protein, carbs and fat per 100 g.</p>
+    <p>Search by name to see its calories, protein, carbs and fat per 100&nbsp;g. From the results you can log it straight into a meal.</p>
   </div></div>
 {% endif %}
 {% endblock %}
