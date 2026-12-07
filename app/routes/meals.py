@@ -22,14 +22,10 @@ def food_search():
 
 
 def ranked_foods(term, limit):
-    """Foods whose name contains term: exact match first, then names that
-    start with it, then the rest alphabetically."""
-    t = term.lower()
-    rows = sorted(
-        food_service.search_foods(term, limit=200),
-        key=lambda r: (r["name"].lower() != t, not r["name"].lower().startswith(t), r["name"]),
-    )
-    return rows[:limit]
+    """Foods whose name contains term, ignoring case: exact match first, then
+    names that start with it, then the rest alphabetically. The matching and
+    ranking happen in SQL (see food_service.search_foods)."""
+    return food_service.search_foods(term, limit=limit)
 
 
 @bp.route("/foods/suggest")

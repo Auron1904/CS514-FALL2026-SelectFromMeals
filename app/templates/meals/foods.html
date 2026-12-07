@@ -58,7 +58,7 @@
     <div class="panel"><div class="empty-state">
       <img src="{{ url_for('static', filename='img/search-empty.svg') }}" alt="" width="128" height="96">
       <h2>No foods match “{{ term }}”</h2>
-      <div class="query">SELECT * FROM foods WHERE name LIKE '%{{ term }}%' → 0 rows</div>
+      <div class="query">SELECT * FROM foods WHERE LOWER(name) LIKE '%{{ term|lower }}%' → 0 rows</div>
       <p>Check the spelling, or try a shorter word. The table abbreviates, so “ckd” means cooked and “wo/salt” without salt.</p>
     </div></div>
   {% endif %}

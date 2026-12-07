@@ -11,6 +11,13 @@ def count_foods():
         conn.close()
 
 def search_foods(term, limit=50):
+    """Foods whose name contains term, ignoring case: exact match first, then
+    names that start with it, then the rest alphabetically.
+
+    Compares LOWER(name) with the lowercased term instead of relying on the
+    column's collation, so it behaves the same on MySQL and TiDB.
+    """
+    t = term.lower()
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -18,11 +25,11 @@ def search_foods(term, limit=50):
                 """
                 SELECT food_id, name, calories_per_100g, protein_g, carbs_g, fat_g
                 FROM foods
-                WHERE name LIKE %s
-                ORDER BY name
+                WHERE LOWER(name) LIKE %s
+                ORDER BY LOWER(name) = %s DESC, LOWER(name) LIKE %s DESC, name
                 LIMIT %s
                 """,
-                (f"%{term}%", limit),
+                (f"%{t}%", t, f"{t}%", limit),
             )
             return cur.fetchall()
     finally:
