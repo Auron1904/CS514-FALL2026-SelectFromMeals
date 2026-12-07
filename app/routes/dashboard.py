@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from flask import Blueprint, g, render_template, request
 
@@ -74,6 +74,10 @@ def day_view():
     return render_template(
         "dashboard/day.html",
         day=day.isoformat(),
+        day_date=day,
+        today=date.today(),
+        prev_day=(day - timedelta(days=1)).isoformat(),
+        next_day=(day + timedelta(days=1)).isoformat(),
         totals=data["totals"],
         meals=data["meals"],
         foods=foods,
