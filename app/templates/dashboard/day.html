@@ -1,98 +1,114 @@
 {% extends "base.html" %}
-{% from "partials/nutrition_summary.html" import summary %}
+{% from "partials/nutrition_summary.html" import energy %}
 
 {% block title %}Diary{% endblock %}
 
 {% set offset = (day_date - today).days %}
 {% set relative = {0: "Today", -1: "Yesterday", 1: "Tomorrow"}.get(offset) %}
 {% set long_date = day_date.strftime("%A, %B ") ~ day_date.day ~ day_date.strftime(", %Y") %}
-
-{% block band %}
-<div class="head-row mb-4">
-  <div>
-    <h1>{{ relative or day_date.strftime("%A") }}</h1>
-    <p class="meta">{{ long_date if relative else day_date.strftime("%B ") ~ day_date.day ~ day_date.strftime(", %Y") }}</p>
-  </div>
-
-  <form method="get" class="day-nav" id="day-form" aria-label="Choose a day">
-    <a class="btn btn-secondary btn-icon" href="{{ url_for('dashboard.day_view', date=prev_day) }}" aria-label="Previous day" rel="prev">
-      <i class="bi bi-chevron-left" aria-hidden="true"></i>
-    </a>
-    <label class="visually-hidden" for="date">Date</label>
-    <input type="date" class="form-control" id="date" name="date" value="{{ day }}">
-    <a class="btn btn-secondary btn-icon" href="{{ url_for('dashboard.day_view', date=next_day) }}" aria-label="Next day" rel="next">
-      <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    </a>
-    <button type="submit" class="btn btn-secondary" id="day-show">Go</button>
-    {% if offset != 0 %}<a href="{{ url_for('dashboard.day_view') }}" class="btn btn-quiet">Today</a>{% endif %}
-  </form>
-</div>
-
-{{ summary(totals, progress, heading="Totals for " ~ long_date) }}
-{% if not progress %}
-<p class="mt-3 mb-0 text-muted small"><a href="{{ url_for('settings.goals') }}">Set daily goals</a> to see how this day measures up.</p>
-{% endif %}
-{% endblock %}
+{% set short_date = day_date.strftime("%a, %b ") ~ day_date.day %}
 
 {% block content %}
-<div class="panel">
-  <div class="panel-head">
-    <h2>Meals</h2>
-    <a href="{{ url_for('meals.new_meal', date=day) }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Log a meal{% if offset != 0 %} for this day{% endif %}</a>
-  </div>
-  {% if totals %}
-  <div class="table-wrap">
-    <table class="table table-hover align-middle stack-table">
-      <caption class="visually-hidden">Meals logged on {{ long_date }}, with their nutrition totals</caption>
-      <thead>
-        <tr>
-          <th scope="col">Meal</th>
-          <th scope="col" class="num">Calories</th>
-          <th scope="col" class="num"><span class="swatch macro-protein" aria-hidden="true"></span>Protein</th>
-          <th scope="col" class="num"><span class="swatch macro-carbs" aria-hidden="true"></span>Carbs</th>
-          <th scope="col" class="num"><span class="swatch macro-fat" aria-hidden="true"></span>Fat</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for meal in meals %}
-        {% set names = foods.get(meal.meal_id, []) %}
-        <tr class="meal-row" id="meal-{{ meal.meal_id }}">
-          <td class="cell-main">
-            <div class="meal-cell">
-              <img class="meal-img" src="{{ url_for('static', filename='img/meal-' ~ meal.meal_type ~ '.svg') }}" alt="" width="40" height="40">
-              <div class="meal-text">
-                <a href="{{ url_for('meals.meal_detail', meal_id=meal.meal_id) }}">{{ meal.meal_type|capitalize }}</a>
-                <span class="meal-foods" title="{{ names|join(', ') }}">{{ meal.item_count }} food{{ "s" if meal.item_count != 1 }}{% if names %} · {{ names|join(", ") }}{% endif %}</span>
+<div class="diary-grid">
+  <div class="diary-main">
+    <section class="panel" aria-labelledby="meals-heading">
+      <h2 id="meals-heading" class="visually-hidden">Meals on {{ long_date }}</h2>
+      <div class="action-bar">
+        <a class="action is-primary" href="{{ url_for('meals.new_meal', date=day) }}"><span class="glyph g-food" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>Food</a>
+        <a class="action" href="{{ url_for('meals.food_search') }}"><span class="glyph g-search" aria-hidden="true"><i class="bi bi-search"></i></span>Look up</a>
+        <a class="action" href="{{ url_for('settings.goals') }}"><span class="glyph g-goal" aria-hidden="true"><i class="bi bi-bullseye"></i></span>Goals</a>
+        <a class="action" href="{{ url_for('insights.insights') }}"><span class="glyph g-trend" aria-hidden="true"><i class="bi bi-bar-chart-line"></i></span>Trends</a>
+      </div>
+
+      <div class="meal-groups">
+        {% for type in ["breakfast", "lunch", "dinner", "snack"] %}
+        {% set group = meals|selectattr("meal_type", "equalto", type)|list %}
+        {% set kcal = group|sum(attribute="calories") %}
+        <details class="meal-group" {% if group or not totals %}open{% endif %}>
+          <summary>
+            <img class="g-img" src="{{ url_for('static', filename='img/meal-' ~ type ~ '.svg') }}" alt="" width="36" height="36">
+            <span class="g-name">{{ "Snacks" if type == "snack" else type|capitalize }}</span>
+            <span class="g-meta">{% if group %}<strong>{{ "{:,.0f}".format(kcal) }}</strong> kcal{% else %}Empty{% endif %}</span>
+            <i class="bi bi-chevron-down g-chev" aria-hidden="true"></i>
+          </summary>
+          <div class="g-body">
+            {% for meal in group %}
+            <article class="meal-block" id="meal-{{ meal.meal_id }}" aria-label="{{ type|capitalize }}{% if group|length > 1 %} {{ loop.index }}{% endif %}">
+              <ul class="food-lines">
+                {% for e in foods.get(meal.meal_id, []) %}
+                <li>
+                  <span class="f-name">{{ e.name }}</span>
+                  <span class="f-amt">{{ "%g"|format(e.quantity_g|float) }}&nbsp;g</span>
+                  <span class="f-kcal">{{ "{:,.0f}".format(e.calories|float) }}<span class="unit">kcal</span></span>
+                </li>
+                {% endfor %}
+              </ul>
+              <div class="meal-sub">
+                <a href="{{ url_for('meals.meal_detail', meal_id=meal.meal_id) }}">Details<span class="visually-hidden"> of {{ type }}{% if group|length > 1 %} {{ loop.index }}{% endif %}</span></a>
+                <a href="{{ url_for('meals.edit_meal', meal_id=meal.meal_id) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit<span class="visually-hidden"> {{ type }}{% if group|length > 1 %} {{ loop.index }}{% endif %}</span></a>
+                <span class="sub-macros">
+                  <span class="macro-protein"><span class="swatch" aria-hidden="true"></span>P {{ "%.1f"|format(meal.protein_g) }}&nbsp;g</span>
+                  <span class="macro-carbs"><span class="swatch" aria-hidden="true"></span>C {{ "%.1f"|format(meal.carbs_g) }}&nbsp;g</span>
+                  <span class="macro-fat"><span class="swatch" aria-hidden="true"></span>F {{ "%.1f"|format(meal.fat_g) }}&nbsp;g</span>
+                </span>
               </div>
+            </article>
+            {% endfor %}
+            {% if group %}
+            <div class="group-add">
+              <a class="add-link" href="{{ url_for('meals.new_meal', date=day, type=type) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add to {{ type }}</a>
             </div>
-          </td>
-          <td class="num" data-label="Calories"><strong>{{ "{:,.0f}".format(meal.calories) }}</strong><span class="unit">kcal</span></td>
-          <td class="num" data-label="Protein">{{ "%.1f"|format(meal.protein_g) }}<span class="unit">g</span></td>
-          <td class="num" data-label="Carbs">{{ "%.1f"|format(meal.carbs_g) }}<span class="unit">g</span></td>
-          <td class="num" data-label="Fat">{{ "%.1f"|format(meal.fat_g) }}<span class="unit">g</span></td>
-        </tr>
+            {% else %}
+            <div class="group-empty">
+              <span>Nothing logged</span>
+              <a class="add-link" href="{{ url_for('meals.new_meal', date=day, type=type) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add {{ type }}</a>
+            </div>
+            {% endif %}
+          </div>
+        </details>
         {% endfor %}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" class="cell-main">Day total · {{ meals|length }} meal{{ "s" if meals|length != 1 }}</th>
-          <td class="num" data-label="Calories">{{ "{:,.0f}".format(totals.calories) }}<span class="unit">kcal</span></td>
-          <td class="num" data-label="Protein">{{ "%.1f"|format(totals.protein_g) }}<span class="unit">g</span></td>
-          <td class="num" data-label="Carbs">{{ "%.1f"|format(totals.carbs_g) }}<span class="unit">g</span></td>
-          <td class="num" data-label="Fat">{{ "%.1f"|format(totals.fat_g) }}<span class="unit">g</span></td>
-        </tr>
-      </tfoot>
-    </table>
+      </div>
+    </section>
+
+    {{ energy(totals, progress, heading_id="day") }}
   </div>
-  {% else %}
-  <div class="empty-state">
-    <img src="{{ url_for('static', filename='img/empty-plate.svg') }}" alt="" width="128" height="96">
-    <h2>Nothing logged {{ "yet" if offset == 0 else "for this day" }}</h2>
-    <div class="query">SELECT * FROM meals WHERE day = '{{ day_date.strftime("%b ") ~ day_date.day }}' → 0 rows</div>
-    <p>Add breakfast, lunch, dinner or a snack, and the day's totals fill in above.</p>
-    <a href="{{ url_for('meals.new_meal', date=day) }}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Log a meal</a>
-  </div>
-  {% endif %}
+
+  <aside class="diary-rail" aria-label="Day and goals">
+    <div class="panel">
+      <div class="day-card">
+        <a class="icon-btn" href="{{ url_for('dashboard.day_view', date=prev_day) }}" aria-label="Previous day" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <div class="day-label">
+          <h1>{{ relative or day_date.strftime("%A") }}</h1>
+          <span>{{ short_date if relative else day_date.strftime("%B ") ~ day_date.day ~ day_date.strftime(", %Y") }}</span>
+        </div>
+        <a class="icon-btn" href="{{ url_for('dashboard.day_view', date=next_day) }}" aria-label="Next day" rel="next"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      </div>
+      <form method="get" class="day-pick" id="day-form" aria-label="Choose a day">
+        <label class="visually-hidden" for="date">Date</label>
+        <input type="date" class="form-control" id="date" name="date" value="{{ day }}">
+        <button type="submit" class="btn btn-secondary" id="day-show">Go</button>
+        {% if offset != 0 %}<a href="{{ url_for('dashboard.day_view') }}" class="btn btn-quiet">Today</a>{% endif %}
+      </form>
+    </div>
+
+    <section class="panel rail-card rail-goals" aria-labelledby="goals-heading">
+      <div class="rail-head">
+        <h2 id="goals-heading">Daily goals</h2>
+        <a class="card-link" href="{{ url_for('settings.goals') }}">Edit<span class="visually-hidden"> daily goals</span></a>
+      </div>
+      {% if goals.get("calorie_goal") is not none %}
+      <ul class="goal-list">
+        {% for label, cls, key, unit in [("Calories", "macro-cal", "calorie_goal", "kcal"), ("Protein", "macro-protein", "protein_goal_g", "g"), ("Carbs", "macro-carbs", "carbs_goal_g", "g"), ("Fat", "macro-fat", "fat_goal_g", "g")] %}
+        <li class="{{ cls }}"><span class="swatch" aria-hidden="true"></span>{{ label }}
+          {% if goals.get(key) is not none %}<span class="gv">{{ "{:,.0f}".format(goals[key]|float) }}&nbsp;{{ unit }}</span>{% else %}<span class="gv none">Not set</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No goals yet. Set a calorie goal to see how each day measures up.</p>
+      {% endif %}
+    </section>
+  </aside>
 </div>
 {% endblock %}
 
@@ -103,8 +119,7 @@
   (function () {
     const form = document.getElementById("day-form");
     const input = document.getElementById("date");
-    const show = document.getElementById("day-show");
-    show.hidden = true;
+    document.getElementById("day-show").hidden = true;
     let typed = false;
     input.addEventListener("keydown", () => { typed = true; });
     input.addEventListener("change", () => { if (input.value && !typed) form.submit(); });
@@ -112,8 +127,8 @@
     input.addEventListener("keyup", (e) => { if (e.key === "Enter" && input.value) form.submit(); });
 
     // Highlight the meal just saved (the redirect adds #meal-<id>).
-    const row = location.hash && document.querySelector(location.hash + ".meal-row");
-    if (row) row.classList.add("is-new");
+    const block = location.hash && document.querySelector(location.hash + ".meal-block");
+    if (block) { block.closest("details").open = true; block.classList.add("is-new"); }
   })();
 </script>
 {% endblock %}
