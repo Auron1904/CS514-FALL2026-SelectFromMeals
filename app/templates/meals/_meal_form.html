@@ -3,6 +3,8 @@
 {% macro food_row(i, row, problem=None) %}
 {% set n = i + 1 %}
 {% set has_problem = problem is not none %}
+{# An unknown name marks the name field; otherwise the amount may be the issue. #}
+{% set amount_problem = has_problem and not problem %}
 <div class="food-row" data-row>
   <div class="food-name-field">
     <label class="visually-hidden" for="food_name_{{ n }}" data-label-for="name">Food {{ n }}</label>
@@ -13,7 +15,8 @@
   </div>
   <div class="unit-field">
     <label class="visually-hidden" for="grams_{{ n }}" data-label-for="grams">Grams of food {{ n }}</label>
-    <input type="number" id="grams_{{ n }}" name="grams" class="form-control{% if has_problem %} is-invalid{% endif %}"
+    <input type="number" id="grams_{{ n }}" name="grams" class="form-control{% if amount_problem %} is-invalid{% endif %}"
+           {% if amount_problem %}aria-invalid="true" aria-describedby="row_problem_{{ n }}"{% endif %}
            min="0.1" max="99999" step="any" inputmode="decimal" value="{{ row.grams }}">
     <span class="unit-suffix" aria-hidden="true">g</span>
   </div>
