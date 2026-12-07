@@ -17,8 +17,19 @@ MORE_ROWS = 3  # blank rows added by the form's "Add more rows" button
 @login_required
 def food_search():
     term = request.args.get("q", "").strip()
-    foods = food_service.search_foods(term) if term else []
+    foods = ranked_foods(term, 50) if term else []
     return render_template("meals/foods.html", term=term, foods=foods)
+
+
+def ranked_foods(term, limit):
+    """Foods whose name contains term: exact match first, then names that
+    start with it, then the rest alphabetically."""
+    t = term.lower()
+    rows = sorted(
+        food_service.search_foods(term, limit=200),
+        key=lambda r: (r["name"].lower() != t, not r["name"].lower().startswith(t), r["name"]),
+    )
+    return rows[:limit]
 
 
 @bp.route("/foods/suggest")
@@ -29,7 +40,7 @@ def food_suggest():
     term = request.args.get("q", "").strip()
     if len(term) < 2:
         return jsonify([])
-    rows = food_service.search_foods(term, limit=12)
+    rows = ranked_foods(term, 12)
     return jsonify([
         {
             "name": row["name"],
@@ -112,9 +123,9 @@ def find_problem_rows(rows):
         except InvalidOperation:
             bad_amount = True
         if name and name not in known:
-            matches = food_service.search_foods(name, limit=5)
+            matches = ranked_foods(name, 5)
             if not matches and " " in name:
-                matches = food_service.search_foods(name.split()[0], limit=5)
+                matches = ranked_foods(name.split()[0], 5)
             problems[i] = [m["name"] for m in matches]
         elif not name or bad_amount:
             problems[i] = []
